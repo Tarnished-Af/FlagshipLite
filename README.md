@@ -6,10 +6,10 @@
 
 A KernelSU module that brings Galaxy S features to the Samsung Galaxy A36 5G: live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief and smoother animations. Every feature has its own switch.
 
-**Version 2.1.0** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
+**Version 2.2.0** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
 
 > [!WARNING]
-> - **Only for `SM-A366E` with firmware `A366EXXUCDZIF`** (One UI 9, Android 17). The blur code is made for this exact build.
+> - **Supported firmwares (auto-detected at flash time):** `A366EXXUCDZIF` (`SM-A366E`), `A366BXXUCDZIF` and `A366BXXSDDZK4` (`SM-A366B`), and `M366BXXU8CZJ5` (`SM-M366B`). The blur code is made for these exact builds and does nothing on any other firmware.
 > - **Use Hybrid Mount in OverlayFS mode, not Magic Mount.** Magic Mount makes the phone start very slowly.
 
 The repository and the release zip contain **no Samsung files**. You download the Samsung apps yourself, and the module checks each one before using it.
@@ -58,7 +58,7 @@ These are switched on too, but have no separate test result yet:
 | Feature | What it adds |
 | --- | --- |
 | **Camera Share** | Share the camera with nearby Galaxy devices |
-| **Camera and Gallery extras** | Best Face, face restoration, AI upscaler, star trails and other flags |
+| **Camera and Gallery extras** | Face restoration, AI upscaler, star trails and other flags |
 | **Small extras** | Battery health, Smart View app casting, voice memo mode, transition sound |
 | **Offline language model** | Lets apps use the on-device model; needs a separate 3.13 GB app |
 
@@ -197,9 +197,9 @@ Press **Alt** to get the mouse back.
 
 Smart View still mirrors the normal phone screen; the DeX button opens the desktop. If you try another TV or monitor, [tell us](https://github.com/Tarnished-Af/FlagshipLite-A36/issues/new) the model and whether it worked.
 
-## Separate module: A36 Optimiser
+## Separate module: FlagshipLite Optimiser
 
-[`optimiser`](optimiser/README.md) is a small extra module that makes the quick panel stutter less and optimises your apps with one tap. Its zip is in the same [release](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) as FlagshipLite, and you flash it separately. It does not need FlagshipLite and only fits the same phone and firmware.
+[`optimiser`](optimiser/README.md) is a small extra module that makes the quick panel stutter less and optimises your apps with one tap. Its zip is in the same [release](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) as FlagshipLite, and you flash it separately. It does not need FlagshipLite and supports the same four firmwares (`A366EXXUCDZIF`, `A366BXXUCDZIF`, `A366BXXSDDZK4`, `M366BXXU8CZJ5`).
 
 ## Known issues
 

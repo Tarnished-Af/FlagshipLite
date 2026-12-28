@@ -27,6 +27,8 @@ CONF=$CONF_DIR/features.conf
 SYSROOT=${A36FF_SYSROOT:-}
 DOWNLOADS=${A36FF_DOWNLOADS:-/data/media/0/Download}
 SS_PKG=com.samsung.android.smartsuggestions
+CP_PKG=com.samsung.android.app.clockpack
+UPDATER_PKGS="com.sec.android.soagent com.wssyncmldm"
 
 # An update waiting for a reboot will replace this copy, so work on that one.
 MODULES_DIR=${MOD%/*}
@@ -142,6 +144,21 @@ build_tree() {
     _count=$((_count + 1))
   done < "$MOD/features/files.tsv"
 
+  if [ -f "$MOD/features/whiteouts.tsv" ]; then
+    while IFS="$TAB" read -r _wpath _feat; do
+      case "$_wpath" in system/*) ;; *) continue ;; esac
+      has "$1" "$_feat" || continue
+      mkdir -p "$BUILD/${_wpath%/*}" || abort "cannot create folder for $_wpath"
+      rm -rf "$BUILD/$_wpath"
+      if [ -n "${A36FF_NO_LABEL:-}" ]; then
+        mkfifo "$BUILD/$_wpath" || abort "cannot create whiteout: $_wpath"
+      else
+        mknod "$BUILD/$_wpath" c 0 0 || abort "cannot create whiteout: $_wpath"
+        label system_file "$BUILD/$_wpath"
+      fi
+    done < "$MOD/features/whiteouts.tsv"
+  fi
+
   make_flag_patch "$1" > "$BUILD/flags.tsv" || abort "cannot build the flag list"
   # Subshell: ff_fail calls abort, and its temp files stay inside $BUILD.
   ( TMPDIR=$BUILD; . "$MOD/lib/ff_patch.sh"
@@ -182,6 +199,33 @@ disable_smartsuggestions() {
   sync
 }
 
+# Builds that white out ClockPack_v80 in favour of AODService_v80 must also
+# disable any /data/app Galaxy Store update of ClockPack, or SystemUI refuses
+# to bind both PLUGIN_FACE_WIDGET providers and drops the lockscreen clock.
+uses_clockpack_swap() {
+  [ -f "$MOD/features/whiteouts.tsv" ] && grep -Fq "system/priv-app/ClockPack_v80${TAB}aod_wallpaper" "$MOD/features/whiteouts.tsv"
+}
+
+disable_clockpack() {
+  uses_clockpack_swap || return 0
+  pm list packages -d --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG" && return 0
+  pm list packages --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG" || return 0
+  echo "Turning off ClockPack (about 11 seconds)..."
+  am force-stop "$CP_PKG" >/dev/null 2>&1
+  pm disable-user --user 0 "$CP_PKG" >/dev/null || abort "could not disable $CP_PKG; nothing was changed"
+  sleep "${A36FF_FLUSH_WAIT:-11}"
+  sync
+}
+
+enable_clockpack() {
+  uses_clockpack_swap || return 0
+  pm list packages -d --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG" || return 0
+  echo "Turning ClockPack back on (about 11 seconds)..."
+  pm enable --user 0 "$CP_PKG" >/dev/null || abort "could not enable $CP_PKG; nothing was changed"
+  sleep "${A36FF_FLUSH_WAIT:-11}"
+  sync
+}
+
 # --- Files the zip left out ------------------------------------------------
 # features/needs.tsv: path, feature, size, sha256, name, kind, source
 #   kind apk:      source is the download page
@@ -193,12 +237,29 @@ missing_files() {
   done < "$MOD/features/needs.tsv"
 }
 
-in_downloads() { find "$DOWNLOADS" -maxdepth 2 -type f -size "$1c" 2>/dev/null; }
+in_downloads() {
+  _want=" $1 "
+  for _pair in ${2:-}; do _want="$_want${_pair%%:*} "; done
+  find "$DOWNLOADS" -maxdepth 2 -type f 2>/dev/null | while IFS= read -r _f; do
+    _sz=$(stat -c %s "$_f" 2>/dev/null) || continue
+    case "$_want" in *" $_sz "*) printf '%s\n' "$_f" ;; esac
+  done
+}
+
+hash_matches() {
+  [ -n "$1" ] || return 1
+  [ "$1" = "$2" ] && return 0
+  for _pair in ${3:-}; do
+    [ "$1" = "${_pair#*:}" ] && return 0
+  done
+  return 1
+}
 
 # Copy or extract to a temporary name, check it, then move it into place.
 accept_file() {
   _dst="$MOD/payload/$1"
-  [ "$(sha256sum "$_dst.part" 2>/dev/null | cut -d ' ' -f 1)" = "$2" ] || { rm -f "$_dst.part"; return 1; }
+  _got=$(sha256sum "$_dst.part" 2>/dev/null | cut -d ' ' -f 1)
+  hash_matches "$_got" "$2" "${3:-}" || { rm -f "$_dst.part"; return 1; }
   chmod 0644 "$_dst.part" && mv "$_dst.part" "$_dst"
 }
 
@@ -208,26 +269,27 @@ import_files() {
   _live="${MODULES_DIR%_update}/${MOD##*/}"
   _list="$MOD/.missing"
   missing_files > "$_list"
-  while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source; do
+  while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source _alt; do
     mkdir -p "$MOD/payload/${_path%/*}" || abort "cannot create folder for $_path"
     _part="$MOD/payload/$_path.part"
     # Version 1.x kept its files directly under system/.
     for _old in "$_live/payload/$_path" "$_live/$_path"; do
-      [ -f "$_old" ] && cp "$_old" "$_part" && accept_file "$_path" "$_sha" && continue 2
+      [ -f "$_old" ] && cp "$_old" "$_part" && accept_file "$_path" "$_sha" "$_alt" && continue 2
     done
     if [ "$_kind" = inside ]; then
       _apk="$MOD/payload/${_source%%:*}"
       [ -f "$_apk" ] && unzip -p "$_apk" "${_source#*:}" > "$_part" 2>/dev/null
-      accept_file "$_path" "$_sha"
+      accept_file "$_path" "$_sha" "$_alt"
       continue
     fi
-    in_downloads "$_size" > "$_list.found"
+    in_downloads "$_size" "$_alt" > "$_list.found"
     _seen=0; _done=0
     while IFS= read -r _hit; do
       _seen=1
-      [ "$(sha256sum "$_hit" | cut -d ' ' -f 1)" = "$_sha" ] || continue
+      _hsha=$(sha256sum "$_hit" 2>/dev/null | cut -d ' ' -f 1)
+      hash_matches "$_hsha" "$_sha" "$_alt" || continue
       cp "$_hit" "$_part" || { rm -f "$_part"; abort "cannot copy $_name; is storage full?"; }
-      if accept_file "$_path" "$_sha"; then _done=1; break; fi
+      if accept_file "$_path" "$_sha" "$_alt"; then _done=1; break; fi
     done < "$_list.found"
     if [ "$_done" = 1 ]; then
       echo "Added $_name."
@@ -279,8 +341,8 @@ install_app() {
        [ "$_sum" = "$A_SHA" ] || { echo "$A_NAME: ${_apk##*/} is damaged or a different build."; return 1; } ;;
   esac
   _free=$(df -k "${A36FF_DATA:-/data}" | awk 'END { print $(NF - 2) }')
-  if [ "$_free" -lt $((A_SIZE / 1024 + 1048576)) ]; then
-    echo "$A_NAME needs more free storage: $((A_SIZE / 1048576 + 1024)) MB."; return 1
+  if awk -v f="$_free" -v s="$A_SIZE" 'BEGIN { exit !(f < int(s / 1024) + 1048576) }'; then
+    echo "$A_NAME needs more free storage: $(awk -v s="$A_SIZE" 'BEGIN { print int(s / 1048576) + 1024 }') MB."; return 1
   fi
   _had=$(installed_code "$A_PKG")
   # Some builds refuse a file from another process, so fall back to a pipe.
@@ -298,6 +360,10 @@ remove_app() {
   _c=$(installed_code "$A_PKG")
   [ -n "$_c" ] || return 0
   if pm list packages -s "$A_PKG" 2>/dev/null | grep -Fxq "package:$A_PKG"; then
+    case "$(pm path "$A_PKG" 2>/dev/null)" in
+      *:/data/*) ;;
+      *) echo "$A_NAME is already at its stock version."; return 0 ;;
+    esac
     pm uninstall-system-updates "$A_PKG" >/dev/null 2>&1 \
       && echo "$A_NAME is back to its stock version." || { echo "$A_NAME could not be reverted."; return 1; }
   else
@@ -367,6 +433,12 @@ cmd_apply() {
     fi
   fi
 
+  if has "$_want" aod_wallpaper; then
+    disable_clockpack
+  else
+    enable_clockpack
+  fi
+
   # The old folder may be mounted right now, so move it aside instead of deleting it.
   prune_old
   mkdir -p "$MOD/.old" || abort "cannot create $MOD/.old"
@@ -408,7 +480,7 @@ chosen() { is_on_in "$CONF" "$1"; }
 cmd_files() {
   missing_files > "$MOD/.files"
   [ -s "$MOD/.files" ] || echo "No files are missing."
-  while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source; do
+  while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source _alt; do
     [ "$_kind" = inside ] && continue
     printf '%s (%s), %s bytes\n' "$_name" "$_feat" "$_size"
     [ "$_kind" = apk ] && echo "  $_source"
@@ -418,11 +490,11 @@ cmd_files() {
 # The files one feature still needs, as JSON items.
 json_files() {
   _c=""
-  missing_files | while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source; do
+  missing_files | while IFS="$TAB" read -r _path _feat _size _sha _name _kind _source _alt; do
     [ "$_feat" = "$1" ] && [ "$_kind" != inside ] || continue
     [ "$_kind" = apk ] || _source=""
     printf '%s{"name":"%s","kind":"%s","size":%s,"url":"%s","found":%s}' "$_c" "$_name" "$_kind" "$_size" \
-      "$_source" "$([ -n "$(in_downloads "$_size")" ] && echo true || echo false)"
+      "$_source" "$([ -n "$(in_downloads "$_size" "$_alt")" ] && echo true || echo false)"
     _c=,
   done
 }
@@ -448,13 +520,122 @@ cmd_umount() {
   done
 }
 
+# --- Software updates blocker ----------------------------------------------
+# Disables/enables Samsung OTA apps (SOAgent and FotaAgent) immediately.
+updates_state() {
+  _inst=0; _dis=0
+  for _p in $UPDATER_PKGS; do
+    pm list packages --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+    _inst=$((_inst + 1))
+    pm list packages -d --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" && _dis=$((_dis + 1))
+  done
+  if [ "$_inst" -eq 0 ]; then echo none
+  elif [ "$_dis" -eq "$_inst" ]; then echo blocked
+  elif [ "$_dis" -eq 0 ]; then echo allowed
+  else echo partial
+  fi
+}
+
+cmd_updates() {
+  _uconf="$CONF_DIR/updates.conf"
+  case "${1:-status}" in
+    status) updates_state ;;
+    init)
+      # Default to blocking Samsung OTA updates unless the user explicitly allowed them.
+      if [ -f "$_uconf" ] && [ "$(cat "$_uconf" 2>/dev/null)" = "allow" ]; then
+        return 0
+      fi
+      _found=0
+      for _p in $UPDATER_PKGS; do
+        pm list packages --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+        _found=1
+        pm list packages -d --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" && continue
+        am force-stop "$_p" >/dev/null 2>&1
+        pm disable-user --user 0 "$_p" >/dev/null 2>&1 || return 0
+      done
+      if [ "$_found" = 1 ]; then
+        mkdir -p "$CONF_DIR" && echo block > "$_uconf"
+        echo "Software updates blocked by default."
+      fi
+      ;;
+    block)
+      _found=0
+      for _p in $UPDATER_PKGS; do
+        pm list packages --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+        _found=1
+        pm list packages -d --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" && continue
+        am force-stop "$_p" >/dev/null 2>&1
+        pm disable-user --user 0 "$_p" >/dev/null 2>&1 || abort "could not disable $_p"
+      done
+      [ "$_found" = 1 ] || abort "no Samsung updater packages found"
+      mkdir -p "$CONF_DIR" && echo block > "$_uconf"
+      echo "Software updates blocked."
+      ;;
+    allow)
+      _found=0
+      for _p in $UPDATER_PKGS; do
+        pm list packages --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+        _found=1
+        pm list packages -d --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+        pm enable --user 0 "$_p" >/dev/null 2>&1 || abort "could not enable $_p"
+      done
+      [ "$_found" = 1 ] || abort "no Samsung updater packages found"
+      mkdir -p "$CONF_DIR" && echo allow > "$_uconf"
+      echo "Software updates re-enabled."
+      ;;
+    *) abort "use: a36ff updates [status|block|allow|init]" ;;
+  esac
+}
+
+# --- Safe uninstall --------------------------------------------------------
+# Prepares the phone for stock boot, cleans up module-managed /data apps,
+# re-enables Samsung software updates, removes saved config, and marks the
+# module for KernelSU removal on the next reboot. Never reboots automatically.
+cmd_uninstall() {
+  take_lock
+  if [ ! -f "$MOD/.applied" ] || applied_on now_brief; then
+    disable_smartsuggestions
+  fi
+  enable_clockpack
+
+  _upd_changed=0
+  for _p in $UPDATER_PKGS; do
+    pm list packages --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+    pm list packages -d --user 0 "$_p" 2>/dev/null | grep -Fxq "package:$_p" || continue
+    if pm enable --user 0 "$_p" >/dev/null 2>&1; then
+      _upd_changed=1
+    else
+      echo "Warning: could not re-enable $_p."
+    fi
+  done
+  if [ "$_upd_changed" = 1 ]; then
+    echo "Software updates re-enabled."
+    sleep "${A36FF_FLUSH_WAIT:-11}"
+    sync
+  fi
+
+  if [ -f "$MOD/features/apps.tsv" ]; then
+    while IFS="$TAB" read -r _feat _rest; do
+      [ -n "$_feat" ] || continue
+      app_of "$_feat" || continue
+      remove_app || true
+    done < "$MOD/features/apps.tsv"
+  fi
+
+  rm -rf "$CONF_DIR" "$MOD/.remove"
+  : > "$MOD/remove" || abort "could not mark module for removal"
+  sync
+  echo "FlagshipLite is ready to be removed. Do a soft reboot from KernelSU Manager (or a normal cold reboot) to finish."
+}
+
 # The .prop files are ours and hold no quotes or backslashes (checked by tests).
 cmd_json() {
   _run=$(read_state .booted)
   # Fresh flash: nothing is recorded as running yet, so report no differences.
   [ -f "$MOD/.booted" ] || _run=$(read_state .applied)
-  printf '{"version":"%s","reboot":%s,"features":[' \
-    "$(sed -n 's/^version=//p' "$MOD/module.prop")" "$(reboot_needed && echo true || echo false)"
+  printf '{"version":"%s","reboot":%s,"updates":"%s","removing":%s,"features":[' \
+    "$(sed -n 's/^version=//p' "$MOD/module.prop")" "$(reboot_needed && echo true || echo false)" \
+    "$(updates_state)" "$([ -f "$MOD/remove" ] && echo true || echo false)"
   _sep=""
   for _f in $FEATURES; do
     printf '%s{"id":"%s","on":%s,"applied":%s,"running":%s' "$_sep" "$_f" \
@@ -553,6 +734,8 @@ Usage: a36ff <command>
   import                   add missing files from the Download folder
   check                    compare the running system with your choices
   dex [connect|touchpad]   pick a screen for Samsung DeX, or open its touchpad
+  updates [status|block|allow]  block or re-enable Samsung software updates
+  uninstall                safely remove FlagshipLite and its installed apps
   json                     state for the module screen
 Changes take effect after a soft reboot, which you start yourself.
 USAGE
@@ -588,6 +771,8 @@ case "$CMD" in
   import) cmd_apply ;;
   install) cmd_install "${1:-}" ;;
   dex) cmd_dex "${1:-}" ;;
+  updates) cmd_updates "${1:-status}" ;;
+  uninstall) cmd_uninstall ;;
   # Internal, called by boot-completed.sh.
   apps) cmd_apps ;;
   booted) cp "$MOD/.applied" "$MOD/.booted" && prune_old ;;

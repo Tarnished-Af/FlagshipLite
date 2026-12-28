@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Writes module/patch.txt from the phone's own System UI. Only the maintainer needs it.
+"""Writes a firmware patch file from the phone's own System UI. Only the maintainer needs it.
 
 Usage: python3 make_patch.py DIR OUT
-DIR holds classes2.dex and classes3.dex from SystemUI.apk of A366EXXUCDZIF.
+DIR holds classes2.dex and classes3.dex from SystemUI.apk of a supported firmware
+(e.g. A366EXXUCDZIF, A366BXXUCDZIF, A366BXXSDDZK4, M366BXXU8CZJ5).
 """
 import hashlib
 import struct

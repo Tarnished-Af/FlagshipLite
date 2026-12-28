@@ -77,6 +77,7 @@ public class AudioSystem {
         System.out.println("screening ok, audio follows");
     }
     public static native void screening(int on);
+    public static native void interpreter(int on);
     /** What reached the audio server, and what it answers next. */
     public static native String last();
     public static native void answer(int status);
@@ -87,14 +88,25 @@ public class AudioSystem {
         if (got != result || !java.util.Objects.equals(last(), arrives)) throw new AssertionError(send + ": " + got + ", " + last());
     }
     public static void test() {
+        boolean defaultOn = !"0".equals(System.getenv("audio_default"));
+        interpreter(-1);
+        screening(-1);
+        check("volume=5", "volume=5", 0);
+        check("g_interpreter_mode=2", defaultOn ? "volume=5" : "g_interpreter_mode=2", 0);
+        interpreter(1);
         check("volume=5", "volume=5", 0);
         check("g_interpreter_mode=2", "volume=5", 0);
         check("g_interpreter_mode=1", "volume=5", 0);
         check("g_interpreter_mode=0", "g_interpreter_mode=0", 0);
         check("g_interpreter=2;x=\u00fc", "g_interpreter=2;x=\u00fc", 1);
+        interpreter(0);
+        check("g_interpreter_mode=2", "g_interpreter_mode=2", 0);
+        interpreter(-1);
         check(null, "", 100);
         answer(0);
-        if (setPhoneState(4, 1000) != 0 || lastState() != 2) throw new AssertionError("screening is not on by default");
+        int expectedDefaultState = defaultOn ? 2 : 4;
+        if (setPhoneState(4, 1000) != 0 || lastState() != expectedDefaultState)
+            throw new AssertionError("unexpected default screening state: " + lastState());
         setPhoneState(0, 1000);
         for (int on = 0; on < 2; on++) {
             screening(on);

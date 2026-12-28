@@ -8,6 +8,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"
 printf '#!/bin/sh\ncat "%s/firmware"\n' "$T" > "$T/bin/getprop"
+printf '#!/bin/sh\necho "$1=$2" >> "%s/props"\n' "$T" > "$T/bin/setprop"
 printf '#!/bin/sh\necho "[status=$(cat %s/status)] [reason=unknown]"\n' "$T" > "$T/bin/tool"
 printf '#!/bin/sh\n' > "$T/bin/sleep"
 chmod +x "$T/bin"/*
@@ -34,11 +35,23 @@ expect() {
   echo "ok   $1"
 }
 
-install_module; stage post-fs-data; expect "soft reboot starts" ".starting "
+install_module; : > "$T/props"; stage post-fs-data; expect "soft reboot starts" ".starting "
 stage boot-completed; expect "good start stays on" ""
+grep -Fxq 'log.tag.QuickPanelLog=E' "$T/props" || { echo "FAIL log.tag not set"; exit 1; }
+echo "ok   per-tag log suppression applied"
+: > "$T/props"
 stage late-load; expect "DFRoot waits for the soft reboot" "skip_mount "
 stage boot-completed; expect "and changes nothing else" "skip_mount "
+[ ! -s "$T/props" ] || { echo "FAIL log.tag set during skip_mount"; exit 1; }
+echo "ok   log suppression skipped on stock"
 stage post-fs-data; stage boot-completed; expect "next soft reboot is on again" ""
+
+# Verify apk_path override for /system/system_ext/... layout
+echo '/system/system_ext/priv-app/SystemUI/SystemUI.apk' > "$M/apk_path"
+got=$(MODDIR=$M; . "$M/common.sh"; echo "$APK|$APP_DIR")
+[ "$got" = "/system/system_ext/priv-app/SystemUI/SystemUI.apk|/system/system_ext/priv-app/SystemUI" ] ||
+  { echo "FAIL apk_path: $got"; exit 1; }
+echo "ok   apk_path override"
 
 stage post-fs-data; stage late-load; expect "force restart during a start" "disable skip_mount "
 grep -q '^description=Switched itself off' "$M/module.prop"

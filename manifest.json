@@ -3,31 +3,31 @@
   "schema_version": 2,
   "apkmirror": {
     "com.samsung.android.app.interpreter": {
-      "apkmirror_filename": null,
-      "variant": "minAPI33 (arm64-v8a) (160-640dpi,65534); exact APKMirror filename unknown (check versionCode 121514000; also in upstream v1.0.7 archive)"
+      "apkmirror_filename": "com.samsung.android.app.interpreter_1.2.15.14-121514000_minAPI33(arm64-v8a,armeabi-v7a)(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI33 (arm64-v8a,armeabi-v7a) (nodpi)"
     },
     "com.samsung.android.hwresourceshare": {
-      "apkmirror_filename": null,
-      "variant": "minAPI34 (arm64-v8a) (160-640dpi); exact APKMirror filename unknown (check versionCode 190001013; also in upstream v1.0.7 archive)"
+      "apkmirror_filename": "com.samsung.android.hwresourceshare_1.9.00.6-190001006_minAPI34(arm64-v8a)(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI34 (arm64-v8a) (nodpi)"
     },
     "com.samsung.mediasearch": {
-      "apkmirror_filename": null,
-      "variant": "minAPI35 (arm64-v8a) (160-640dpi,65534); exact APKMirror filename unknown (check versionCode 900000011; also in upstream v1.0.7 archive)"
+      "apkmirror_filename": "com.samsung.mediasearch_8.5.00.54-850000054_minAPI34(arm64-v8a)(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI34 (arm64-v8a) (nodpi)"
     },
     "com.samsung.android.aicore": {
       "apkmirror_filename": null,
       "variant": "minAPI33 (arm64-v8a) (160-640dpi,65534); exact APKMirror filename unknown (check versionCode 210957300; also in upstream v1.0.7 archive)"
     },
     "com.samsung.android.smartsuggestions": {
-      "apkmirror_filename": null,
-      "variant": "minAPI34 (arm64-v8a) (120-640dpi,65534,65535); exact APKMirror filename unknown (check versionCode 733007000; also in upstream v1.0.7 archive)"
+      "apkmirror_filename": "com.samsung.android.smartsuggestions_7.3.30.7-733007000_minAPI34(arm64-v8a)(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI34 (arm64-v8a) (nodpi)"
     },
     "com.samsung.android.ssco": {
-      "apkmirror_filename": null,
-      "variant": "minAPI33 (noarch / 160dpi); exact APKMirror filename unknown (check versionCode 100001000; also in upstream v1.0.7 archive)"
+      "apkmirror_filename": "com.samsung.android.ssco_1.0.00.1-100001000_minAPI33(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI33 (nodpi)"
     },
     "com.sec.android.mimage.photoretouching": {
-      "apkmirror_filename": "com.sec.android.mimage.photoretouching_3.9.09.16-390916100_minAPI36(arm64-v8a)(nodpi)_apkmirror.com.apk",
+      "apkmirror_filename": "com.sec.android.mimage.photoretouching_3.9.10.15-391015100_minAPI36(arm64-v8a)(nodpi)_apkmirror.com.apk",
       "variant": "minAPI36 (arm64-v8a) (nodpi)"
     },
     "com.samsung.android.offline.languagemodel": {
@@ -42,13 +42,23 @@
       "package": "com.samsung.android.app.interpreter",
       "versionName": "1.2.15.14",
       "versionCode": 121514000,
-      "size": 30078767,
-      "sha256": "e8a9dc63adf81c4f19e86c638bde0ea7cca62a5438cd7d9680bc3648b91078d3",
+      "size": 35496195,
+      "sha256": "d95dc47686ff358cdf0ca39eec6b73006777a9162e8c5f21abe40415e36a9da4",
+      "alt": [
+        {
+          "versionName": "1.2.15.14",
+          "versionCode": 121514000,
+          "size": 30078767,
+          "sha256": "e8a9dc63adf81c4f19e86c638bde0ea7cca62a5438cd7d9680bc3648b91078d3"
+        }
+      ],
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "note": "Byte-identical to upstream v1.0.7 archive; absent from stock A366EXXUCDZIF.",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/interpreter/samsung-interpreter-1-2-15-14-release/samsung-interpreter-1-2-15-14-2-android-apk-download/",
+      "note": "Official APKMirror nodpi release; alt preserves the verified upstream v1.0.7 build.",
       "apksigner_verified": true,
       "apksigner_schemes": [
+        "v2",
         "v3"
       ],
       "module_path": "system/priv-app/BixbyInterpreter/BixbyInterpreter.apk"
@@ -57,15 +67,25 @@
       "path": "system/priv-app/HWResourceShare/HWResourceShare.apk",
       "feature": "camera_share",
       "package": "com.samsung.android.hwresourceshare",
-      "versionName": "1.9.00.13",
-      "versionCode": 190001013,
-      "size": 6698819,
-      "sha256": "669f8b75ee873e88185edeaffcd28444a1a6dd913d919451f6f511bd9e15f325",
+      "versionName": "1.9.00.6",
+      "versionCode": 190001006,
+      "size": 6624199,
+      "sha256": "59bc8a3b300a5cd4288b3c2df1c9fd59af8eafdf5f53cc302d4f80b70fadfcc2",
+      "alt": [
+        {
+          "versionName": "1.9.00.13",
+          "versionCode": 190001013,
+          "size": 6698819,
+          "sha256": "669f8b75ee873e88185edeaffcd28444a1a6dd913d919451f6f511bd9e15f325"
+        }
+      ],
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "note": "Byte-identical to upstream v1.0.7 archive; absent from stock A366EXXUCDZIF.",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-camera-sharing/samsung-camera-sharing-1-9-00-6-release/samsung-camera-sharing-1-9-00-6-android-apk-download/",
+      "note": "Official APKMirror release; alt preserves the verified upstream v1.0.7 build.",
       "apksigner_verified": true,
       "apksigner_schemes": [
+        "v2",
         "v3"
       ],
       "module_path": "system/priv-app/HWResourceShare/HWResourceShare.apk"
@@ -74,15 +94,25 @@
       "path": "system/priv-app/MediaSearch/MediaSearch.apk",
       "feature": "nl_search",
       "package": "com.samsung.mediasearch",
-      "versionName": "9.0.00.11",
-      "versionCode": 900000011,
-      "size": 216178282,
-      "sha256": "c27313210c0e81101a83545e521aa3d3e79dc1d5b9ca27bd96ffb0802214ebc3",
+      "versionName": "8.5.00.54",
+      "versionCode": 850000054,
+      "size": 216912528,
+      "sha256": "0df63c071db25a79bbee1ae10651a623575858c25990bd588d5bf240b7e54646",
+      "alt": [
+        {
+          "versionName": "9.0.00.11",
+          "versionCode": 900000011,
+          "size": 216178282,
+          "sha256": "c27313210c0e81101a83545e521aa3d3e79dc1d5b9ca27bd96ffb0802214ebc3"
+        }
+      ],
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "note": "Byte-identical to upstream v1.0.7 archive; absent from stock A366EXXUCDZIF.",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/mediasearch/mediasearch-8-5-00-54-release/mediasearch-8-5-00-54-android-apk-download/",
+      "note": "Official APKMirror release (bundles the exact same 4 arm64 .so libs); alt preserves the verified upstream v1.0.7 build.",
       "apksigner_verified": true,
       "apksigner_schemes": [
+        "v2",
         "v3"
       ],
       "module_path": "system/priv-app/MediaSearch/MediaSearch.apk"
@@ -97,6 +127,7 @@
       "sha256": "8b23504d5ae6e48f3b5a44e035dee99c6996422baa16b5b09b763f455ab2d546",
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-ai-core/samsung-ai-core-2-1-09-57-release/samsung-ai-core-2-1-09-57-android-apk-download/",
       "note": "Byte-identical to upstream v1.0.7 archive; absent from stock A366EXXUCDZIF.",
       "apksigner_verified": true,
       "apksigner_schemes": [
@@ -111,12 +142,22 @@
       "versionName": "7.3.30.7",
       "versionCode": 733007000,
       "size": 342079664,
-      "sha256": "b9e83520c23a492f03c2973a0505dd27046a1fa45748dacb74c966e9f4ab0da1",
+      "sha256": "573d1ea4d7d4d42506c90c682064437458c76c8583064e6adf0324131db9024b",
+      "alt": [
+        {
+          "versionName": "7.3.30.7",
+          "versionCode": 733007000,
+          "size": 342079664,
+          "sha256": "b9e83520c23a492f03c2973a0505dd27046a1fa45748dacb74c966e9f4ab0da1"
+        }
+      ],
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "note": "Byte-identical to upstream v1.0.7 archive; overlays stock A366EXXUCDZIF (stock versionName=7.3.21.9, versionCode=732109100).",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsungsmartsuggestions/samsung-smart-suggestions-7-3-30-7-release/samsung-smart-suggestions-7-3-30-7-android-apk-download/",
+      "note": "Official APKMirror nodpi release; alt preserves the verified upstream v1.0.7 build. Overlays stock 7.3.21.9.",
       "apksigner_verified": true,
       "apksigner_schemes": [
+        "v2",
         "v3"
       ],
       "module_path": "system/priv-app/SamsungSmartSuggestions/SamsungSmartSuggestions.apk"
@@ -128,12 +169,22 @@
       "versionName": "1.0.00.1",
       "versionCode": 100001000,
       "size": 54049,
-      "sha256": "1f6c227721706779bc8ff1ef61c96fdf477ed29d0e03562d6bd954c7827b4c2c",
+      "sha256": "582d4f5edb0733bb2e1e50b1ecb130ce76fcd467216273b927203563d997244c",
+      "alt": [
+        {
+          "versionName": "1.0.00.1",
+          "versionCode": 100001000,
+          "size": 54049,
+          "sha256": "1f6c227721706779bc8ff1ef61c96fdf477ed29d0e03562d6bd954c7827b4c2c"
+        }
+      ],
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "note": "Byte-identical to upstream v1.0.7 archive; absent from stock A366EXXUCDZIF.",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/semantic-search-core/samsung-semantic-core-1-0-00-1-release/samsung-semantic-core-1-0-00-1-android-apk-download/",
+      "note": "Official APKMirror nodpi release; alt preserves the verified upstream v1.0.7 build.",
       "apksigner_verified": true,
       "apksigner_schemes": [
+        "v2",
         "v3"
       ],
       "module_path": "system/priv-app/SemanticSearchCore/SemanticSearchCore.apk"
@@ -142,19 +193,19 @@
       "path": "system/priv-app/PhotoEditor_Full/PhotoEditor_Full.apk",
       "feature": "photo_assist",
       "package": "com.sec.android.mimage.photoretouching",
-      "versionName": "3.9.09.16",
-      "versionCode": 390916100,
-      "size": 67202581,
-      "sha256": "0fcf05f0f79c1cea1ca5871d6b22a0b3966c458529e22b37584153f026c39486",
+      "versionName": "3.9.10.15",
+      "versionCode": 391015100,
+      "size": 67284501,
+      "sha256": "8ef8a3bb89f91fea4fe161cf08daa982d6ca5ff4ff803fe5b19d0df39c6e023a",
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
-      "mismatch": "build/ omits system/priv-app/PhotoEditor_Full/ (and build/assets/apks/ is unpopulated); boot-completed.sh expects assets/apks/PhotoEditor_3.9.09.16.apk for /data/app install. Upstream v1.0.7 shipped 3.9.08.16 (390816100, 112490545 B); stock A366EXXUCDZIF ships 3.9.09.8 (390908000, 80374496 B).",
-      "note": "Full APKMirror release 3.9.09.16 supplied separately by the user.",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-photo-editor/samsung-photo-editor-3-9-10-15-release/samsung-photo-editor-3-9-10-15-android-apk-download/",
+      "note": "Full APKMirror release 3.9.10.15 supplied separately by the user.",
       "apksigner_verified": true,
       "apksigner_schemes": [
         "v3"
       ],
-      "module_path": "assets/apks/PhotoEditor_3.9.09.16.apk"
+      "module_path": "assets/apks/PhotoEditor_3.9.10.15.apk"
     },
     {
       "path": "system/priv-app/OfflineLanguageModel_stub/OfflineLanguageModel_stub.apk",
@@ -166,6 +217,7 @@
       "sha256": "56efb95e93b31201447e0348c323e7138962e2e673ada282d4311e4668f889b2",
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-language-core/samsung-language-core-4-0-01-19-release/samsung-language-core-4-0-01-19-android-apk-download/",
       "mismatch": "build/ omits system/priv-app/OfflineLanguageModel_stub/ (and build/assets/apks/ is unpopulated); boot-completed.sh expects assets/apks/OfflineLanguageModel_4.0.01.19.apk for /data/app install. This uploaded APK is the FULL 3.13 GB language model (4.0.01.19 / 400119000), NOT the upstream v1.0.7 stub (1.0.00.38 / 100038000, 4752933 B). Stock A366EXXUCDZIF has no OfflineLanguageModel APK.",
       "note": "Full APKMirror release 4.0.01.19 supplied separately by the user.",
       "apksigner_verified": true,
@@ -397,8 +449,8 @@
       "path": "system/lib64/libcompiler_rt.so",
       "feature": "live_blur",
       "file": "native/prebuilt/libcompiler_rt.so",
-      "size": 111672,
-      "sha256": "43a82edca7721f5711402736e49f46d5b29f1126799154a0068cb84152a946a9",
+      "size": 111640,
+      "sha256": "4f223793890987c430fe3d96d76b5500c4bd8805b21dd344c5e2b2a47f222e92",
       "source": "native/a36blur (our own code and LLVM compiler-rt builtins)"
     },
     {

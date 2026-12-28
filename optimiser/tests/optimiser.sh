@@ -78,4 +78,9 @@ touch "$T/slow"; opt optimise; opt optimise; opt stop; finish
 shows "stop" "job stopped.*"
 rm "$T/slow"; opt undo; touch "$T/stubborn"; opt optimise; finish
 shows "extra that Android refuses is reported" "job done [0-9]+ 4 1 .* 1"
+printf '%s\n' io.github.tarnishedaf.dexbutton com.samsung.android.liveeffectservice com.samsung.android.app.aodservice >> "$T/user"
+for p in io.github.tarnishedaf.dexbutton com.samsung.android.liveeffectservice com.samsung.android.app.aodservice; do
+  opt status | grep -q "$p" && bad "$p hidden" || ok "$p hidden"
+  refuses "$p cannot be changed" quiet "$p" on
+done
 [ ! -f "$T/unknown" ] && ok "only known commands" || { cat "$T/unknown"; bad "only known commands"; }

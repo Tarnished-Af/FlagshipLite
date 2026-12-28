@@ -33,7 +33,8 @@ static int ps(int s,unsigned uid){const char*e=getenv("screening");if(uid!=1000)
 __attribute__((visibility("default"))) int Java_android_media_AudioSystem_realMute(JNIEnv*e,jclass c){return muted;}
 __attribute__((visibility("default"))) void Java_android_media_AudioSystem_expectMute(JNIEnv*e,jclass c,int on,int a){mute_answer=a;if(on)setenv("expect_mute","1",1);else unsetenv("expect_mute");}
 __attribute__((visibility("default"))) int Java_android_media_AudioSystem_lastState(JNIEnv*e,jclass c){return state;}
-__attribute__((visibility("default"))) void Java_android_media_AudioSystem_screening(JNIEnv*e,jclass c,int on){char v[2]={(char)(48+on),0};setenv("screening",v,1);}
+__attribute__((visibility("default"))) void Java_android_media_AudioSystem_screening(JNIEnv*e,jclass c,int on){if(on<0)unsetenv("screening");else{char v[2]={(char)(48+on),0};setenv("screening",v,1);}}
+__attribute__((visibility("default"))) void Java_android_media_AudioSystem_interpreter(JNIEnv*e,jclass c,int on){if(on<0)unsetenv("interpreter");else{char v[2]={(char)(48+on),0};setenv("interpreter",v,1);}}
 __attribute__((visibility("default"))) jstring Java_android_media_AudioSystem_last(JNIEnv*e,jclass c){if(strings)abort();return (*e)->NewStringUTF(e,param);}
 __attribute__((visibility("default"))) void Java_android_media_AudioSystem_answer(JNIEnv*e,jclass c,int a){answer=a;}
 static char process[200];static void pn(JNIEnv*e,jobject c,jstring n){if(!n){(*e)->ThrowNew(e,(*e)->FindClass(e,"java/lang/IllegalArgumentException"),"name");return;}const char*t=(*e)->GetStringUTFChars(e,n,0);strcpy(process,t);(*e)->ReleaseStringUTFChars(e,n,t);}

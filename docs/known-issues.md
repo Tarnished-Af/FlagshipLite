@@ -84,3 +84,13 @@
 - **Laptop mouse in the Wireless Display window:** Windows offers a mouse, but Samsung's `libremotedisplay_wfd.so` accepts only the keyboard, and we found no setting for it. scrcpy with `--mouse=uhid --keyboard=uhid` works instead.
 - **Smart View during DeX:** One UI says that Smart View cannot be opened while DeX is in use.
 - **Not tested:** other wireless screens than a Redmi Fire TV and a Windows laptop.
+
+## 13. Always On Display Wallpaper Quirks
+- **AOD jumps brighter when entering Doze (Always, Auto, and Scheduled):**
+  - **Symptom:** with **Show Lock screen wallpaper** on, AOD looks dim for about 4 seconds after locking and then jumps brighter when the display enters Doze (still well below peak brightness). **Tap to show** stays dim.
+  - **Cause (seen in `dmesg` and `SystemUI.apk`):** `SEC_FLOATING_FEATURE_LCD_CONFIG_AOD_FULLSCREEN=1` keeps the display in `state=ON` during the transition instead of turning it off first. At minimum brightness (`0.0`, 1 nit) in `ON` mode, the panel is at hardware `level: 1` (`1CD`). When `ON -> DOZE` runs, the kernel panel driver looks up `level(1)` in its LPM table, finds no match (`get_cd_map_data : not matched level(1), set to 12`), and falls back to `10NIT`. Stock firmware ships with `AOD_FULLSCREEN=0`, so the panel always goes `ON -> OFF -> DOZE`, resetting `bl_level` to `0` (`1NIT`). **Tap to show** still turns the display `OFF` first, so it enters Doze at `1NIT`.
+  - **Workaround:** use **Tap to show**, or turn off `aod_wallpaper` in toggles for stock `1NIT` AOD in all modes.
+- **Turning off "Show Lock screen wallpaper" needs a soft reboot to take effect:**
+  - **Symptom:** after entering AOD at least once with **Show Lock screen wallpaper** on, turning that setting off leaves the wallpaper (or subject cutout when **Erase background** is on) visible on AOD until a soft reboot.
+  - **Cause (seen in `logcat`, `dumpsys`, and `SystemUI.apk`):** the first time AOD shows with wallpaper on, `SecUnlockedScreenOffAnimationHelper` calls Android's `View.setAlpha(0.0f)` on `mScrimBehind` (`setBehindScrimAlpha: mBehindAlpha=1.0 alpha=0.0`). Nothing in `SystemUI.apk` sets `mScrimBehind`'s view alpha back to `1.0f`. When the setting is turned off, `ScrimController` sets `mScrimBehind` to black via `setViewAlpha(1.0f)` (which only changes its drawable alpha) and expects `LightRevealScrim` to cover the wallpaper. On this phone `supportAODLightReveal` is `false` (`LightRevealScrim` is `GONE`), so `mScrimBehind` stays invisible and `Wallpaper BBQ wrapper` shows through until SystemUI restarts.
+  - **Workaround:** do a soft reboot after turning **Show Lock screen wallpaper** off.

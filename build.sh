@@ -20,8 +20,8 @@
 #   - apksigner (preferred) or openssl (fallback for JAR v1 certs only)
 #
 # Usage:
-#   ./build.sh --apks <dir> --out <dir> [--force]
-#   ./build.sh --no-apks --out <dir> [--force]
+#   ./build.sh --apks <dir> --out <dir> [--firmware <fw>] [--force]
+#   ./build.sh --no-apks --out <dir> [--firmware <fw>] [--force]
 #
 # Output (in --out): FlagshipLite-A36-<version>.zip, plus the optional
 # OfflineLanguageModel APK copied unchanged next to it (it is not packed into
@@ -37,13 +37,15 @@ FLAGS_FILE="$SCRIPT_DIR/patch/feature_flags.tsv"
 
 APKS_DIR=""
 OUT_DIR=""
+FIRMWARE=""
+TARGET_FILE=""
 FORCE=0
 NO_APKS=0
 
 usage() {
   cat <<'EOF'
-Usage: ./build.sh --apks <dir> --out <dir> [--force]
-       ./build.sh --no-apks --out <dir> [--force]
+Usage: ./build.sh --apks <dir> --out <dir> [--firmware <fw>] [--force]
+       ./build.sh --no-apks --out <dir> [--firmware <fw>] [--force]
 
 Options:
   --apks <dir>          Directory searched recursively for the 8 Samsung APKs
@@ -54,6 +56,8 @@ Options:
                         built and a notice is printed.
   --out <dir>           Output directory: module zip, optional separate APK and
                         SHA256SUMS
+  --firmware <fw>       Build for one firmware target (targets/<fw>.json).
+                        Omit to build the universal zip for all targets.
   --no-apks             Pack no APKs. The module offers a download button for
                         each one and takes them from the Download folder.
                         The zip then holds no Samsung files.
@@ -91,6 +95,15 @@ while [ "$#" -gt 0 ]; do
       OUT_DIR="${1#--out=}"
       shift
       ;;
+    --firmware)
+      [ "$#" -ge 2 ] || die "--firmware requires an argument"
+      FIRMWARE="$2"
+      shift 2
+      ;;
+    --firmware=*)
+      FIRMWARE="${1#--firmware=}"
+      shift
+      ;;
     --no-apks)
       NO_APKS=1
       shift
@@ -123,6 +136,11 @@ fi
 [ -f "$PATCH_FILE" ] || die "Missing patch file at: $PATCH_FILE"
 [ -f "$FLAGS_FILE" ] || die "Missing feature flag map at: $FLAGS_FILE"
 
+if [ -n "$FIRMWARE" ]; then
+  TARGET_FILE="$SCRIPT_DIR/targets/${FIRMWARE}.json"
+  [ -f "$TARGET_FILE" ] || die "Unknown firmware target '$FIRMWARE' (missing $TARGET_FILE)"
+fi
+
 command -v python3 >/dev/null 2>&1 || die "Required dependency missing: python3"
 
 AAPT_BIN=""
@@ -147,11 +165,20 @@ fi
 
 MOD_VERSION=$(sed -n 's/^version=//p' "$MODULE_DIR/module.prop" | head -n 1 | tr -d '\r')
 [ -n "$MOD_VERSION" ] || MOD_VERSION="custom"
+FW_TAG=""
+if [ -n "$FIRMWARE" ]; then
+  FW_TAG="-${FIRMWARE}"
+fi
 SUFFIX=""
 if [ "$NO_APKS" -eq 1 ]; then
   SUFFIX="-code-only"
 fi
-OUT_ZIP="$OUT_DIR/FlagshipLite-A36-${MOD_VERSION}${SUFFIX}.zip"
+ZIP_PREFIX="FlagshipLite"
+if [ -n "$TARGET_FILE" ]; then
+  _tp=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("zip_prefix",""))' "$TARGET_FILE") || die "Cannot read $TARGET_FILE"
+  [ -n "$_tp" ] && ZIP_PREFIX="$_tp"
+fi
+OUT_ZIP="$OUT_DIR/${ZIP_PREFIX}${FW_TAG}-${MOD_VERSION}${SUFFIX}.zip"
 
 if [ -e "$OUT_ZIP" ] && [ "$FORCE" -ne 1 ]; then
   die "Output file already exists (pass --force to overwrite): $OUT_ZIP"
@@ -159,7 +186,7 @@ fi
 
 mkdir -p "$OUT_DIR" || die "Cannot create output directory: $OUT_DIR"
 
-exec python3 - "$SCRIPT_DIR" "$MANIFEST" "$APKS_DIR" "$OUT_ZIP" "$FORCE" "$AAPT_BIN" "$CERT_TOOL" <<'PY'
+exec python3 - "$SCRIPT_DIR" "$MANIFEST" "$APKS_DIR" "$OUT_ZIP" "$FORCE" "$AAPT_BIN" "$CERT_TOOL" "$TARGET_FILE" <<'PY'
 import hashlib
 import json
 import os
@@ -179,7 +206,8 @@ import zipfile
     force_str,
     aapt_bin,
     cert_tool,
-) = sys.argv[1:8]
+    target_path,
+) = sys.argv[1:9]
 force = force_str == "1"
 
 if os.path.exists(out_zip_path) and not force:
@@ -196,6 +224,44 @@ ms_libs_spec = manifest.get("mediasearch_libs", [])
 gen_xmls_spec = manifest.get("generated_xmls", [])
 own_spec = manifest.get("own", [])
 no_apks = not apks_dir
+
+target = None
+stock_flag_overrides = {}
+patch_flag_overrides = {}
+omit_features = set()
+feature_umount = {}
+whiteouts = []
+extra_flags = []
+if target_path:
+    with open(target_path, "r", encoding="utf-8") as tf:
+        target = json.load(tf)
+    target_fw = target.get("firmware", "")
+    if not target_fw:
+        sys.stderr.write(f"ERROR: {target_path} missing 'firmware'\n")
+        sys.exit(1)
+    own_by_path = {e["path"]: e for e in own_spec}
+    for path_key, ov in target.get("own", {}).items():
+        if path_key not in own_by_path:
+            sys.stderr.write(f"ERROR: {target_path}: unknown own entry '{path_key}'\n")
+            sys.exit(1)
+        own_by_path[path_key].update(ov)
+    apk_by_pkg = {e["package"]: e for e in apks_spec}
+    for pkg_key, ov in target.get("apks", {}).items():
+        if pkg_key not in apk_by_pkg:
+            sys.stderr.write(f"ERROR: {target_path}: unknown apk package '{pkg_key}'\n")
+            sys.exit(1)
+        apk_by_pkg[pkg_key].update({k: v for k, v in ov.items() if k != "apkmirror_filename"})
+    if target.get("extra_apks"):
+        apks_spec = list(apks_spec) + list(target["extra_apks"])
+    if target.get("extra_generated_xmls"):
+        gen_xmls_spec = list(gen_xmls_spec) + list(target["extra_generated_xmls"])
+    stock_flag_overrides = target.get("stock_flags", {})
+    patch_flag_overrides = target.get("patch_flags", {})
+    omit_features = set(target.get("omit_features", []))
+    feature_umount = target.get("feature_umount", {})
+    whiteouts = target.get("whiteouts", [])
+    extra_flags = target.get("extra_flags", [])
+    print(f"[OK] Loaded firmware target {target_fw} ({target.get('model', 'unknown')})")
 
 if not apks_spec:
     sys.stderr.write("ERROR: manifest.json contains no 'apks' entries\n")
@@ -217,12 +283,35 @@ known_features = {
     for n in os.listdir(features_dir)
     if n.endswith(".prop") and not n.endswith(".system.prop")
 }
-feature_of = {}
+for _of in sorted(omit_features):
+    if _of not in known_features:
+        sys.stderr.write(f"ERROR: {target_path}: unknown omit_features entry '{_of}'\n")
+        sys.exit(1)
+for _uf in sorted(feature_umount):
+    if _uf not in known_features:
+        sys.stderr.write(f"ERROR: {target_path}: unknown feature_umount entry '{_uf}'\n")
+        sys.exit(1)
+for _wpath, _wfeat in whiteouts:
+    if not _wpath.startswith("system/") or _wfeat not in known_features:
+        sys.stderr.write(f"ERROR: {target_path}: invalid whiteout ({_wpath}, {_wfeat})\n")
+        sys.exit(1)
+for _ef in extra_flags:
+    if len(_ef) != 6 or _ef[1] not in known_features or _ef[2] not in ("set", "remove") or _ef[4] not in ("set", "remove"):
+        sys.stderr.write(f"ERROR: {target_path}: invalid extra_flags entry {_ef}\n")
+        sys.exit(1)
 for _e in apks_spec + ms_libs_spec + gen_xmls_spec + own_spec:
     _p = _e.get("module_path") or _e["path"]
     if _e.get("feature") not in known_features:
         sys.stderr.write(f"ERROR: manifest.json: {_p} has no known feature: {_e.get('feature')}\n")
         sys.exit(1)
+if omit_features:
+    apks_spec = [e for e in apks_spec if e.get("feature") not in omit_features]
+    ms_libs_spec = [e for e in ms_libs_spec if e.get("feature") not in omit_features]
+    gen_xmls_spec = [e for e in gen_xmls_spec if e.get("feature") not in omit_features]
+    own_spec = [e for e in own_spec if e.get("feature") not in omit_features]
+feature_of = {}
+for _e in apks_spec + ms_libs_spec + gen_xmls_spec + own_spec:
+    _p = _e.get("module_path") or _e["path"]
     if not _e.get("optional"):
         feature_of[_p] = _e["feature"]
 
@@ -233,6 +322,11 @@ def read_tsv(name):
 
 
 def download_page(entry):
+    url = entry.get("apkmirror_url", "").strip()
+    if url:
+        if not url.startswith("https://www.apkmirror.com/"):
+            raise RuntimeError(f"Invalid apkmirror_url for {entry.get('package')}: {url}")
+        return url
     return (
         "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s="
         + entry["package"] + "+" + entry["versionName"]
@@ -259,7 +353,11 @@ for _e in apks_spec:
     _p = apk_path_of[_e["package"]]
     if _p.startswith("system/"):
         _name = os.path.basename(_p)[: -len(".apk")] + " " + _e["versionName"]
-        need_rows.append([_p, _e["feature"], str(_e["size"]), _e["sha256"].lower(), _name, "apk", download_page(_e)])
+        _row = [_p, _e["feature"], str(_e["size"]), _e["sha256"].lower(), _name, "apk", download_page(_e)]
+        _alt = " ".join(f"{int(a['size'])}:{a['sha256'].lower()}" for a in _e.get("alt", []))
+        if _alt:
+            _row.append(_alt)
+        need_rows.append(_row)
 for _e in ms_libs_spec:  # after the APKs, because they are taken out of one
     need_rows.append([_e["path"], _e["feature"], str(_e["size"]), _e["sha256"].lower(), os.path.basename(_e["path"]), "inside", apk_path_of[_e["apk_package"]] + ":" + _e["apk_entry"]])
 
@@ -267,6 +365,14 @@ flag_rows = read_tsv("feature_flags.tsv")
 if [r[0] for r in flag_rows] != [r[0] for r in read_tsv("floating_feature.patch.tsv")]:
     sys.stderr.write("ERROR: feature_flags.tsv and floating_feature.patch.tsv list different keys\n")
     sys.exit(1)
+known_flag_keys = {r[0] for r in flag_rows}
+for _k, _ov in stock_flag_overrides.items():
+    if _k not in known_flag_keys:
+        sys.stderr.write(f"ERROR: {target_path}: unknown stock_flags key: {_k}\n")
+        sys.exit(1)
+    if not isinstance(_ov, list) or len(_ov) != 2 or _ov[0] not in ("set", "remove"):
+        sys.stderr.write(f"ERROR: {target_path}: invalid stock_flags entry for {_k}\n")
+        sys.exit(1)
 for _r in flag_rows:
     if _r[1] not in known_features:
         sys.stderr.write(f"ERROR: feature_flags.tsv: {_r[0]} has no known feature: {_r[1]}\n")
@@ -463,6 +569,18 @@ def generate_preinstalled_packages_xml(apk_path, expected_pkg):
     return preinstalled_packages_xml(badging[0])
 
 
+def feature_xml(features):
+    q = {'"': "&quot;"}
+    xml_text = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<permissions>\n"
+        + "".join(f'    <feature name="{xml_escape(f, q)}" />\n' for f in features)
+        + "</permissions>\n"
+    )
+    ET.fromstring(xml_text)
+    return xml_text.encode("utf-8")
+
+
 def permission_list_xml(kind, pkg, perms):
     if kind not in ("privapp-permissions", "signature-permissions"):
         raise RuntimeError(f"Unknown permission list '{kind}' for {pkg}")
@@ -540,7 +658,13 @@ for entry in apks_spec:
     is_optional = bool(entry.get("optional"))
     out_name = entry.get("output_name") or os.path.basename(dest_path)
 
-    cands = apk_candidates.get((pkg, vcode), [])
+    variants = [(vcode, exp_size, exp_sha)]
+    for _a in entry.get("alt", []):
+        variants.append((int(_a.get("versionCode", vcode)), int(_a["size"]), _a["sha256"].lower()))
+    cands = []
+    for _vc in dict.fromkeys(v[0] for v in variants):
+        for _cp in apk_candidates.get((pkg, _vc), []):
+            cands.append((_vc, _cp))
     if not cands and is_optional:
         print(
             f"[NOTICE] Optional APK not found in {apks_dir}: package={pkg} versionCode={vcode}. "
@@ -564,15 +688,19 @@ for entry in apks_spec:
         sys.exit(1)
 
     matched_path = None
+    matched_vc = vcode
+    matched_sha = exp_sha
     last_err = None
-    for cand in cands:
+    for cand_vc, cand in cands:
         actual_size = os.path.getsize(cand)
-        if actual_size != exp_size:
-            last_err = f"Size mismatch for {cand} ({pkg} {vcode}): got {actual_size}, expected {exp_size}"
+        size_ok = [v for v in variants if v[0] == cand_vc and v[1] == actual_size]
+        if not size_ok:
+            last_err = f"Size mismatch for {cand} ({pkg} {cand_vc}): got {actual_size}, expected {exp_size}"
             continue
         actual_sha = sha256_file(cand)
-        if actual_sha != exp_sha:
-            last_err = f"SHA-256 mismatch for {cand} ({pkg} {vcode}): got {actual_sha}, expected {exp_sha}"
+        sha_ok = [v for v in size_ok if v[2] == actual_sha]
+        if not sha_ok:
+            last_err = f"SHA-256 mismatch for {cand} ({pkg} {cand_vc}): got {actual_sha}, expected {exp_sha}"
             continue
         try:
             verify_apk_cert(cand, exp_cert)
@@ -580,6 +708,8 @@ for entry in apks_spec:
             last_err = str(exc)
             continue
         matched_path = cand
+        matched_vc = cand_vc
+        matched_sha = actual_sha
         break
 
     if matched_path is None:
@@ -587,10 +717,10 @@ for entry in apks_spec:
         sys.exit(1)
 
     if is_optional:
-        print(f"[OK] APK {pkg} ({vcode}) <- {matched_path} -> separate file {out_name} (not packed into the zip)")
-        separate_apks.append((matched_path, out_name, exp_sha))
+        print(f"[OK] APK {pkg} ({matched_vc}) <- {matched_path} -> separate file {out_name} (not packed into the zip)")
+        separate_apks.append((matched_path, out_name, matched_sha))
     else:
-        print(f"[OK] APK {pkg} ({vcode}) <- {matched_path} -> {dest_path}")
+        print(f"[OK] APK {pkg} ({matched_vc}) <- {matched_path} -> {dest_path}")
         resolved_apks.append((matched_path, dest_path))
     resolved_by_pkg[pkg] = matched_path
     resolved_src_paths.add(matched_path)
@@ -640,6 +770,9 @@ try:
         if gen_kind == "permission_list":
             generated_xml_blobs.append((dest_path, permission_list_xml(entry["list"], apk_pkg, entry["permissions"])))
             continue
+        if gen_kind == "feature_xml":
+            generated_xml_blobs.append((dest_path, feature_xml(entry["features"])))
+            continue
         if no_apks or entry.get("allow"):
             if gen_kind == "aapt2_dangerous_permissions":
                 raw = default_permissions_xml(apk_pkg, entry["permissions"])
@@ -670,7 +803,10 @@ for root, dirs, files in os.walk(module_dir):
     dirs.sort()
     for name in sorted(files):
         full = os.path.join(root, name)
-        module_files.append((full, os.path.relpath(full, module_dir)))
+        rel = os.path.relpath(full, module_dir)
+        if rel == "bin/dex4e1-ctl.sh":
+            continue
+        module_files.append((full, rel))
 if not module_files:
     sys.stderr.write(f"ERROR: No files found in {module_dir}\n")
     sys.exit(1)
@@ -683,18 +819,90 @@ try:
     with zipfile.ZipFile(tmp_zip_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as ozf:
         # Write module/** at zip root
         for src_path, arc_name in module_files:
+            if omit_features and arc_name.startswith("features/"):
+                _fname = arc_name[len("features/"):]
+                if any(_fname in (f"{_of}.prop", f"{_of}.system.prop") for _of in omit_features):
+                    continue
             zi = zipfile.ZipInfo(arc_name)
             mode = 0o755 if arc_name.endswith(".sh") or arc_name == "bin/a36ff" else 0o644
             zi.external_attr = (0o100000 | mode) << 16
             with open(src_path, "rb") as fh:
-                ozf.writestr(zi, fh.read(), compress_type=zipfile.ZIP_DEFLATED)
+                raw_mod = fh.read()
+            if target:
+                if arc_name == "features/live_blur.prop":
+                    text = raw_mod.decode("utf-8")
+                    if "A366EXXUCDZIF" in text:
+                        raw_mod = text.replace("A366EXXUCDZIF", target["firmware"]).encode("utf-8")
+                if arc_name == "module.prop":
+                    text = raw_mod.decode("utf-8")
+                    if target.get("name"):
+                        text, n_sub = re.subn(
+                            r"(?m)^name=.*$",
+                            "name=" + target["name"],
+                            text,
+                            count=1,
+                        )
+                        if n_sub != 1:
+                            raise RuntimeError("Expected name= line in module.prop")
+                    if target.get("description"):
+                        text, n_sub = re.subn(
+                            r"(?m)^description=.*$",
+                            "description=" + target["description"],
+                            text,
+                            count=1,
+                        )
+                        if n_sub != 1:
+                            raise RuntimeError("Expected description= line in module.prop")
+                    raw_mod = text.encode("utf-8")
+                elif target.get("name") and arc_name in ("customize.sh", "action.sh", "bin/a36ff", "webroot/index.html"):
+                    text = raw_mod.decode("utf-8")
+                    if "FlagshipLite A36" in text:
+                        raw_mod = text.replace("FlagshipLite A36", target["name"]).encode("utf-8")
+                if arc_name.startswith("features/") and arc_name.endswith(".prop") and not arc_name.endswith(".system.prop"):
+                    _feat_key = arc_name[len("features/") : -len(".prop")]
+                    if _feat_key in feature_umount:
+                        text = raw_mod.decode("utf-8")
+                        extra_u = feature_umount[_feat_key].strip()
+                        if re.search(r"(?m)^umount=", text):
+                            text = re.sub(r"(?m)^(umount=.*)$", r"\1 " + extra_u, text, count=1)
+                        else:
+                            if not text.endswith("\n"):
+                                text += "\n"
+                            text += "umount=" + extra_u + "\n"
+                        raw_mod = text.encode("utf-8")
+            ozf.writestr(zi, raw_mod, compress_type=zipfile.ZIP_DEFLATED)
 
         # Write patch/*.tsv
         for name in ("floating_feature.patch.tsv", "feature_flags.tsv"):
             zi_patch = zipfile.ZipInfo("patch/" + name)
             zi_patch.external_attr = (0o100000 | 0o644) << 16
             with open(os.path.join(repo_dir, "patch", name), "rb") as fh:
-                ozf.writestr(zi_patch, fh.read(), compress_type=zipfile.ZIP_DEFLATED)
+                raw_patch = fh.read()
+            if name == "feature_flags.tsv" and (stock_flag_overrides or extra_flags):
+                lines = raw_patch.decode("utf-8").splitlines()
+                out_lines = [lines[0]]
+                for line in lines[1:]:
+                    cols = line.split("\t")
+                    if cols[0] in stock_flag_overrides:
+                        act, val = stock_flag_overrides[cols[0]]
+                        cols = [cols[0], cols[1], act, val]
+                    out_lines.append("\t".join(cols))
+                for _k, _f, _pa, _pv, _sa, _sv in extra_flags:
+                    out_lines.append(f"{_k}\t{_f}\t{_sa}\t{_sv}")
+                raw_patch = ("\n".join(out_lines) + "\n").encode("utf-8")
+            elif name == "floating_feature.patch.tsv" and (patch_flag_overrides or extra_flags):
+                lines = raw_patch.decode("utf-8").splitlines()
+                out_lines = [lines[0]]
+                for line in lines[1:]:
+                    cols = line.split("\t")
+                    if cols[0] in patch_flag_overrides:
+                        act, val = patch_flag_overrides[cols[0]]
+                        cols = [cols[0], act, val]
+                    out_lines.append("\t".join(cols))
+                for _k, _f, _pa, _pv, _sa, _sv in extra_flags:
+                    out_lines.append(f"{_k}\t{_pa}\t{_pv}")
+                raw_patch = ("\n".join(out_lines) + "\n").encode("utf-8")
+            ozf.writestr(zi_patch, raw_patch, compress_type=zipfile.ZIP_DEFLATED)
 
         # Write the file-to-feature map that a36ff builds system/ from
         zi_map = zipfile.ZipInfo("features/files.tsv")
@@ -712,6 +920,15 @@ try:
         zi_needs = zipfile.ZipInfo("features/needs.tsv")
         zi_needs.external_attr = (0o100000 | 0o644) << 16
         ozf.writestr(zi_needs, "".join("\t".join(r) + "\n" for r in need_rows), compress_type=zipfile.ZIP_DEFLATED)
+
+        if whiteouts:
+            zi_wo = zipfile.ZipInfo("features/whiteouts.tsv")
+            zi_wo.external_attr = (0o100000 | 0o644) << 16
+            ozf.writestr(
+                zi_wo,
+                "".join(f"{p}\t{f}\n" for p, f in whiteouts if f not in omit_features),
+                compress_type=zipfile.ZIP_DEFLATED,
+            )
 
         # system/ files go under payload/; a36ff links the enabled ones into system/
         def packed(rel_path):
@@ -732,6 +949,169 @@ try:
         # Write verified APKs (ZIP_STORED since APKs are already zip archives)
         for src_path, dest_path in resolved_apks:
             ozf.write(src_path, arcname=packed(dest_path), compress_type=zipfile.ZIP_STORED)
+
+        # Write per-firmware target profiles (universal mode packs all main targets;
+        # single-target mode packs that one target so customize.sh uses one path).
+        def write_zip_bytes(arc_name, data):
+            zi_t = zipfile.ZipInfo(arc_name)
+            zi_t.external_attr = (0o100000 | 0o644) << 16
+            ozf.writestr(zi_t, data, compress_type=zipfile.ZIP_DEFLATED)
+
+        targets_dir = os.path.join(repo_dir, "targets")
+        target_list = []
+        if target:
+            target_list = [target]
+        elif os.path.isdir(targets_dir):
+            for fname in sorted(os.listdir(targets_dir)):
+                if not fname.endswith(".json"):
+                    continue
+                with open(os.path.join(targets_dir, fname), "r", encoding="utf-8") as tfh:
+                    tdata = json.load(tfh)
+                if tdata.get("firmware") == fname[: -len(".json")]:
+                    target_list.append(tdata)
+
+        base_flags_raw = open(os.path.join(repo_dir, "patch", "feature_flags.tsv"), "r", encoding="utf-8").read()
+        base_patch_raw = open(os.path.join(repo_dir, "patch", "floating_feature.patch.tsv"), "r", encoding="utf-8").read()
+        base_apks = manifest.get("apks", [])
+        base_ms_libs = manifest.get("mediasearch_libs", [])
+        base_gen_xmls = manifest.get("generated_xmls", [])
+        base_own = manifest.get("own", [])
+
+        for tdata in target_list:
+            tfw = tdata["firmware"]
+            tprefix = f"targets/{tfw}/"
+            t_omit = set(tdata.get("omit_features", []))
+            t_stock_ov = tdata.get("stock_flags", {})
+            t_patch_ov = tdata.get("patch_flags", {})
+            t_extra_flags = tdata.get("extra_flags", [])
+            t_umount = tdata.get("feature_umount", {})
+            t_whiteouts = tdata.get("whiteouts", [])
+
+            t_apks = [dict(e) for e in base_apks]
+            t_apk_by_pkg = {e["package"]: e for e in t_apks}
+            for pkg_key, ov in tdata.get("apks", {}).items():
+                t_apk_by_pkg[pkg_key].update({k: v for k, v in ov.items() if k != "apkmirror_filename"})
+            if tdata.get("extra_apks"):
+                t_apks.extend(tdata["extra_apks"])
+            t_extra_xmls = list(tdata.get("extra_generated_xmls", []))
+            t_gen_xmls = list(base_gen_xmls) + t_extra_xmls
+            t_ms_libs = list(base_ms_libs)
+            t_own = list(base_own)
+            if t_omit:
+                t_apks = [e for e in t_apks if e.get("feature") not in t_omit]
+                t_ms_libs = [e for e in t_ms_libs if e.get("feature") not in t_omit]
+                t_gen_xmls = [e for e in t_gen_xmls if e.get("feature") not in t_omit]
+                t_extra_xmls = [e for e in t_extra_xmls if e.get("feature") not in t_omit]
+                t_own = [e for e in t_own if e.get("feature") not in t_omit]
+
+            t_feat_of = {}
+            for _e in t_apks + t_ms_libs + t_gen_xmls + t_own:
+                _p = _e.get("module_path") or _e["path"]
+                if not _e.get("optional"):
+                    t_feat_of[_p] = _e["feature"]
+
+            t_app_rows = []
+            for _e in t_apks:
+                _p = _e.get("module_path") or _e["path"]
+                if not _p.startswith("system/"):
+                    _file = os.path.basename(_p)
+                    _name = f"{_file.split('_')[0]} {_e['versionName']}"
+                    t_app_rows.append([_e["feature"], _e["package"], str(_e["versionCode"]), _name, _file, str(_e["size"]), _e["sha256"].lower(), download_page(_e)])
+            for _e in t_own:
+                if "package" in _e:
+                    t_app_rows.append([_e["feature"], _e["package"], str(_e["versionCode"]), f"{_e['name']} {_e['versionName']}", os.path.basename(_e["path"]), str(_e["size"]), _e["sha256"].lower(), ""])
+
+            t_need_rows = []
+            t_apk_path_of = {_e["package"]: _e.get("module_path") or _e["path"] for _e in t_apks}
+            for _e in t_apks:
+                _p = t_apk_path_of[_e["package"]]
+                if _p.startswith("system/"):
+                    _name = os.path.basename(_p)[: -len(".apk")] + " " + _e["versionName"]
+                    _row = [_p, _e["feature"], str(_e["size"]), _e["sha256"].lower(), _name, "apk", download_page(_e)]
+                    _alt = " ".join(f"{int(a['size'])}:{a['sha256'].lower()}" for a in _e.get("alt", []))
+                    if _alt:
+                        _row.append(_alt)
+                    t_need_rows.append(_row)
+            for _e in t_ms_libs:
+                t_need_rows.append([_e["path"], _e["feature"], str(_e["size"]), _e["sha256"].lower(), os.path.basename(_e["path"]), "inside", t_apk_path_of[_e["apk_package"]] + ":" + _e["apk_entry"]])
+
+            # meta.prop
+            meta_lines = [
+                f"firmware={tfw}",
+                f"model={tdata.get('model', '')}",
+                f"description={tdata.get('description', '')}",
+                f"omit_features={' '.join(sorted(t_omit))}",
+            ]
+            write_zip_bytes(tprefix + "meta.prop", ("\n".join(meta_lines) + "\n").encode("utf-8"))
+            if t_umount:
+                write_zip_bytes(
+                    tprefix + "umount.tsv",
+                    "".join(f"{k}\t{v.strip()}\n" for k, v in sorted(t_umount.items())).encode("utf-8"),
+                )
+
+            # patch/*.tsv
+            flines = base_flags_raw.splitlines()
+            out_f = [flines[0]]
+            for line in flines[1:]:
+                cols = line.split("\t")
+                if cols[0] in t_stock_ov:
+                    act, val = t_stock_ov[cols[0]]
+                    cols = [cols[0], cols[1], act, val]
+                out_f.append("\t".join(cols))
+            for _k, _f, _pa, _pv, _sa, _sv in t_extra_flags:
+                out_f.append(f"{_k}\t{_f}\t{_sa}\t{_sv}")
+            write_zip_bytes(tprefix + "patch/feature_flags.tsv", ("\n".join(out_f) + "\n").encode("utf-8"))
+
+            plines = base_patch_raw.splitlines()
+            out_p = [plines[0]]
+            for line in plines[1:]:
+                cols = line.split("\t")
+                if cols[0] in t_patch_ov:
+                    act, val = t_patch_ov[cols[0]]
+                    cols = [cols[0], act, val]
+                out_p.append("\t".join(cols))
+            for _k, _f, _pa, _pv, _sa, _sv in t_extra_flags:
+                out_p.append(f"{_k}\t{_pa}\t{_pv}")
+            write_zip_bytes(tprefix + "patch/floating_feature.patch.tsv", ("\n".join(out_p) + "\n").encode("utf-8"))
+
+            # features/*.tsv
+            write_zip_bytes(
+                tprefix + "features/files.tsv",
+                "".join(f"{p}\t{t_feat_of[p]}\n" for p in sorted(t_feat_of)).encode("utf-8"),
+            )
+            write_zip_bytes(
+                tprefix + "features/apps.tsv",
+                "".join("\t".join(r) + "\n" for r in t_app_rows).encode("utf-8"),
+            )
+            write_zip_bytes(
+                tprefix + "features/needs.tsv",
+                "".join("\t".join(r) + "\n" for r in t_need_rows).encode("utf-8"),
+            )
+            if t_whiteouts:
+                write_zip_bytes(
+                    tprefix + "features/whiteouts.tsv",
+                    "".join(f"{p}\t{f}\n" for p, f in t_whiteouts if f not in t_omit).encode("utf-8"),
+                )
+
+            # Target-only generated XMLs (universal mode only; single-target already wrote them)
+            if not target:
+                for entry in t_extra_xmls:
+                    gen_kind = entry["generator"]
+                    apk_pkg = entry["apk_package"]
+                    if gen_kind == "permission_list":
+                        raw_x = permission_list_xml(entry["list"], apk_pkg, entry["permissions"])
+                    elif gen_kind == "feature_xml":
+                        raw_x = feature_xml(entry["features"])
+                    elif gen_kind == "preinstalled_packages_template":
+                        raw_x = preinstalled_packages_xml(apk_pkg, entry.get("allow", ()))
+                    elif gen_kind == "aapt2_dangerous_permissions":
+                        raw_x = default_permissions_xml(apk_pkg, entry["permissions"])
+                    else:
+                        raise RuntimeError(f"Unknown XML generator '{gen_kind}' in {tfw}")
+                    write_zip_bytes(tprefix + packed(entry["path"]), raw_x)
+
+        if target_list:
+            print(f"[OK] Packed {len(target_list)} firmware target profile(s): {', '.join(t['firmware'] for t in target_list)}")
 
     if os.path.exists(out_zip_path) and not force:
         raise RuntimeError(f"Output file already exists (pass --force to overwrite): {out_zip_path}")

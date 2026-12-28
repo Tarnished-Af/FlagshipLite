@@ -1,0 +1,11 @@
+{
+  "firmware": "A366BXXUCDZIF",
+  "model": "SM-A366B",
+  "description": "Flagship features for SM-A366B (A366BXXUCDZIF), each with its own on/off switch.",
+  "stock_flags": {
+    "SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BSOH_SETTINGS": [
+      "set",
+      "TRUE"
+    ]
+  }
+}

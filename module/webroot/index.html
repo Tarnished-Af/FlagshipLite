@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FlagshipLite A36</title>
+<title>FlagshipLite</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -58,6 +58,7 @@
     border: 0; background: var(--on); color: var(--card);
   }
   button.plain { background: none; color: var(--on); padding: 0 12px; }
+  button.danger { background: var(--bad); color: var(--card); }
   .app { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 16px 16px; }
   .app p { flex: 1 1 180px; font-size: 14px; }
   .app button { font-size: 15px; }
@@ -71,10 +72,49 @@
 </head>
 <body>
 <main>
-  <h1>FlagshipLite A36</h1>
+  <h1>FlagshipLite</h1>
   <p class="sub" id="version">Loading…</p>
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="card" id="list"></div>
+  <section id="updates" hidden>
+    <h2>Software updates</h2>
+    <div class="card">
+      <div class="item">
+        <label class="row">
+          <div class="words">
+            <div class="name">Block software updates</div>
+            <div class="dim">Disables Samsung's system updater apps (SOAgent and FotaAgent) immediately — no reboot needed. Turn this off if you want to check for or install a firmware update.</div>
+            <div class="note risk">Warning: DFRoot is patched in the December security update and newer firmware, and bootloader updates cannot be downgraded. Leave this on to keep root. When you want to update your phone, turn this off and uninstall FlagshipLite below so everything is removed safely before you upgrade.</div>
+            <div class="note" id="updatesState"></div>
+          </div>
+          <input type="checkbox" role="switch" aria-label="Block software updates" id="updatesBox">
+        </label>
+      </div>
+    </div>
+  </section>
+  <section id="uninstall">
+    <h2>Uninstall</h2>
+    <div class="card">
+      <div class="item">
+        <div class="row" style="cursor:default">
+          <div class="words">
+            <div class="name">Uninstall FlagshipLite</div>
+            <div class="dim">Safely prepares your phone for stock: disables Smart Suggestions if Now Brief is on, uninstalls DeX Button and Offline Language Model (~1.5 GB), reverts Photo Editor to stock, re-enables Samsung software updates, and removes the module on your next reboot. Your photos, settings, and other apps stay intact.</div>
+            <div class="note risk">Note: This re-enables Samsung software updates. DFRoot is patched in the December security update and newer firmware.</div>
+          </div>
+        </div>
+        <div class="app" id="uninstallStep1">
+          <p id="uninstallState"></p>
+          <button class="danger" id="uninstallStart">Uninstall FlagshipLite</button>
+        </div>
+        <div class="app" id="uninstallStep2" hidden>
+          <p class="risk">Are you sure? This will remove FlagshipLite and re-enable Samsung software updates.</p>
+          <button class="plain" id="uninstallCancel">Cancel</button>
+          <button class="danger" id="uninstallConfirm">Confirm uninstall</button>
+        </div>
+      </div>
+    </div>
+  </section>
   <section id="umount" hidden>
     <h2>Apps that need Umount modules off</h2>
     <p class="sub">Set this for each app under Superuser in KernelSU Manager. Keep the global setting on.</p>
@@ -229,8 +269,84 @@ function draw() {
   const apps = state.features.filter(f => f.applied).flatMap(f => f.umount.split(' ').filter(Boolean));
   $('umount').hidden = apps.length === 0;
   $('apps').replaceChildren(...apps.map(a => el('li', '', a)));
+  drawUpdates();
+  drawUninstall();
   showBar();
 }
+
+const REMOVING_BANNER = 'Uninstall ready. Soft reboot from KernelSU Manager (or cold reboot) to finish.';
+
+function drawUninstall() {
+  if (state.removing) {
+    $('uninstallState').textContent = 'Queued for removal on your next reboot.';
+    $('uninstallStep1').hidden = false;
+    $('uninstallStep2').hidden = true;
+    $('bar').hidden = true;
+    busy(true);
+  } else {
+    $('uninstallState').textContent = '';
+  }
+}
+
+$('uninstallStart').onclick = () => {
+  $('uninstallStep1').hidden = true;
+  $('uninstallStep2').hidden = false;
+};
+
+$('uninstallCancel').onclick = () => {
+  $('uninstallStep2').hidden = true;
+  $('uninstallStep1').hidden = false;
+};
+
+$('uninstallConfirm').onclick = async () => {
+  busy(true);
+  $('uninstallConfirm').textContent = 'Uninstalling, up to 30 seconds…';
+  try {
+    const out = await run('uninstall');
+    state.removing = true;
+    state.updates = 'allowed';
+    drawUpdates();
+    drawUninstall();
+    banner(REMOVING_BANNER, out.trim());
+    scrollTo({ top: 0 });
+  } catch (e) {
+    $('uninstallConfirm').textContent = 'Confirm uninstall';
+    busy(false);
+    banner('Uninstall did not finish.', e.message);
+    scrollTo({ top: 0 });
+  }
+};
+
+const UPDATES_TEXT = {
+  blocked: 'Blocked now (SOAgent and FotaAgent are disabled).',
+  allowed: 'Allowed now (system can check for and download updates).',
+  partial: 'Partially blocked (only one updater app is disabled).'
+};
+
+function drawUpdates() {
+  const u = state.updates;
+  $('updates').hidden = !u || u === 'none';
+  if ($('updates').hidden) return;
+  $('updatesBox').checked = u === 'blocked';
+  $('updatesState').textContent = UPDATES_TEXT[u] || '';
+}
+
+$('updatesBox').onchange = async () => {
+  const box = $('updatesBox');
+  const wantBlock = box.checked;
+  box.disabled = true;
+  try {
+    const out = await run('updates ' + (wantBlock ? 'block' : 'allow'));
+    state.updates = wantBlock ? 'blocked' : 'allowed';
+    drawUpdates();
+    banner(out.trim());
+  } catch (e) {
+    box.checked = !wantBlock;
+    banner('Could not change software updates.', e.message);
+    scrollTo({ top: 0 });
+  }
+  box.disabled = false;
+};
 
 async function load() {
   state = JSON.parse(await run('json'));
@@ -262,7 +378,7 @@ $('apply').onclick = async () => {
   busy(false);
 };
 
-load().then(() => banner(state.reboot ? NEEDS_REBOOT : '')).catch(e => {
+load().then(() => banner(state.removing ? REMOVING_BANNER : state.reboot ? NEEDS_REBOOT : '')).catch(e => {
   $('version').textContent = '';
   banner('Could not read the module.', e.message);
 });

@@ -21,7 +21,7 @@ if [ -n "${R8_JAR:-}" ]; then
 fi
 cp "$HERE/prebuilt/tool.dex" "$WORK/zip/"
 
-ZIP=A36-Optimiser-$(sed -n 's/^version=//p' "$HERE/module/module.prop").zip
+ZIP=FlagshipLite-Optimiser-$(sed -n 's/^version=//p' "$HERE/module/module.prop").zip
 # Fixed dates and order, so the same sources give the same zip.
 find "$WORK/zip" -exec touch -d '2026-01-01 00:00:00 UTC' {} +
 rm -f "$OUT/$ZIP"

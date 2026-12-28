@@ -67,6 +67,7 @@ Version 2.0.0 no longer uses any of these Galaxy S25 Ultra libraries.
 - **2.1.0-dev3:** the DeX button works and the touchpad opens by itself after connecting. The laptop's keyboard types in DeX, and scrcpy passes on its mouse and keyboard. DeX also works with Android's freeform windows setting (`enable_freeform_support`) removed. DeX also works on a Redmi Fire TV, and Smart View still mirrors the normal phone screen there. Not tested: turning DeX off again.
 - **2.1.0:** same code as 2.1.0-dev3; only the version number differs.
 - **2.1.0 after a normal restart without root:** the DeX button and the screen list still work, but the touchpad does not open.
+- **2.2.0-dev2 / 2.2.0-dev3 (2026-12-28, `SM-A366E` `A366EXXUCDZIF`):** universal module auto-detected `A366EXXUCDZIF`, multi-firmware blur library worked, Photo Editor Face effects crash fixed, direct APKMirror links worked, Software updates toggle worked, and **Uninstall FlagshipLite** cleanly disabled Smart Suggestions, re-enabled updates, uninstalled `OfflineLanguageModel` and `DeX button`, and queued removal. (When Photo Editor was already on stock `3.9.09.8`, `2.2.0-dev2` reported `could not be reverted`; fixed in `2.2.0-dev3` via `pm path` check.)
 - **2.0.0-dev:** flash over 1.11.2, and turning Animations, Live blur and Now Brief off, passed.
 
 ## Summary

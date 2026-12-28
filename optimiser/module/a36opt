@@ -27,7 +27,8 @@ protected() {
     com.samsung.android.aicore|com.samsung.android.hwresourceshare*|com.samsung.mediasearch|\
     com.samsung.android.ssco|com.samsung.android.app.interpreter|com.samsung.android.smartsuggestions|\
     com.sec.android.mimage.photoretouching|com.samsung.android.visual.cloudcore|\
-    com.samsung.android.offline.languagemodel) return 0 ;;
+    com.samsung.android.offline.languagemodel|com.samsung.android.liveeffectservice|\
+    com.samsung.android.app.aodservice|io.github.tarnishedaf.dexbutton) return 0 ;;
   esac
   return 1
 }

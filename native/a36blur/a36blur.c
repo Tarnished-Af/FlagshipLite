@@ -58,8 +58,19 @@ _Static_assert(offsetof(struct blur_region, bg) == 0x60, "bg");
 _Static_assert(offsetof(struct blur_region, path) == 0x78, "path");
 _Static_assert(sizeof(struct blur_region) == 0x90, "size");
 
-/* The struct above was only checked on this firmware. */
-#define FIRMWARE "A366EXXUCDZIF"
+/* Verified firmwares that share this 0x90-byte BlurRegion layout. */
+struct fw_profile {
+    const char *build;
+    int screening_default;
+    int interpreter_default;
+};
+static const struct fw_profile SUPPORTED_FW[] = {
+    { "A366EXXUCDZIF", 1, 1 },
+    { "A366BXXUCDZIF", 1, 1 },
+    { "A366BXXSDDZK4", 1, 1 },
+    { "M366BXXU8CZJ5", 0, 0 },
+};
+static int screening_default = 1, interpreter_default = 1;
 
 /* SurfaceComposerClient::Transaction::setBlurRegions(
  *     const sp<SurfaceControl>&, const std::vector<BlurRegion>&) in libgui.
@@ -1531,7 +1542,7 @@ static jint set_audio_parameters(JNIEnv *env, jclass clazz, jstring value) {
     static const char mode[] = "g_interpreter_mode=", call[] = "g_call_state=";
     const char *text = value ? (*env)->GetStringUTFChars(env, value, NULL) : NULL;
     if (value && !text) return -1;
-    if (text && !strncmp(text, mode, sizeof(mode) - 1) && strcmp(text + sizeof(mode) - 1, "0") && setting("debug.a36blur.interpreter", 1)) {
+    if (text && !strncmp(text, mode, sizeof(mode) - 1) && strcmp(text + sizeof(mode) - 1, "0") && setting("debug.a36blur.interpreter", interpreter_default)) {
         LOGI("ordinary microphone instead of %s", text);
         (*env)->ReleaseStringUTFChars(env, value, text);
         return 0;
@@ -1589,7 +1600,7 @@ static void stop_screening(void) {
 
 static jint set_audio_phone_state(JNIEnv *env, jclass clazz, jint state, jint uid) {
     (void)env, (void)clazz;
-    int screening = state == 4 ? setting("debug.a36blur.screening", 1) : 0, used = state, muted = 0;
+    int screening = state == 4 ? setting("debug.a36blur.screening", screening_default) : 0, used = state, muted = 0;
     if (screening > 0 && (!wifi_call || setting("debug.a36blur.screening_wifi", 1))) {
         /* Better a silent greeting than a caller who listens to the room. */
         muted = screening != 2 ? start_screening() : 0;
@@ -1704,10 +1715,16 @@ __attribute__((visibility("default"))) jint JNI_OnLoad(JavaVM *vm, void *reserve
     JNIEnv *env = NULL;
     char firmware[92] = "";
     __system_property_get("ro.build.version.incremental", firmware);
-    if (strcmp(firmware, FIRMWARE)) {
-        LOGE("made for " FIRMWARE ", this is %s; nothing changed", firmware);
+    const struct fw_profile *prof = NULL;
+    for (size_t i = 0; i < sizeof(SUPPORTED_FW) / sizeof(SUPPORTED_FW[0]); i++) {
+        if (!strcmp(firmware, SUPPORTED_FW[i].build)) { prof = &SUPPORTED_FW[i]; break; }
+    }
+    if (!prof) {
+        LOGE("unsupported firmware %s; nothing changed", firmware);
         return JNI_VERSION_1_6;
     }
+    screening_default = prof->screening_default;
+    interpreter_default = prof->interpreter_default;
     if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_VERSION_1_6;
     if (!setup_audio(env)) {
         if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);

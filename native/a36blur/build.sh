@@ -12,9 +12,15 @@ if [ "${1:-}" = test ]; then
   clang -O1 -fPIC -shared -Wl,-Bsymbolic -Wall -idirafter "$here/../include" "$here/a36blur.c" "$here/test/host.c" -o "$tmp/test.so"
   clang -shared -fPIC "$here/test/release.c" -o "$tmp/release.so"
   # In the launcher, and with the blur on the window itself.
-  app=com.sec.android.app.launcher java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
-  behind=0 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
-  java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=A366EXXUCDZIF audio_default=1 app=com.sec.android.app.launcher java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=A366EXXUCDZIF audio_default=1 behind=0 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=A366EXXUCDZIF audio_default=1 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=A366BXXUCDZIF audio_default=1 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=A366BXXSDDZK4 audio_default=1 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  fw=M366BXXU8CZJ5 audio_default=0 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so"
+  if fw=UNKNOWN_FW_999 java -cp "$tmp/classes" android.view.SurfaceControl "$tmp/test.so" "$tmp/release.so" >/dev/null 2>&1; then
+    echo "FAIL: accepted unknown firmware" >&2; exit 1
+  fi
 fi
 
 cc="clang --target=aarch64-linux-android30 -ffreestanding -fPIC -shared -nostdlib -fuse-ld=lld -O2"
@@ -46,7 +52,10 @@ $cc -Wall -Wextra -fvisibility=hidden -mbranch-protection=standard -idirafter "$
   -Wl,-soname,libcompiler_rt.so -Wl,-z,max-page-size=16384 -Wl,--hash-style=both \
   -Wl,-z,now -Wl,-z,relro -Wl,--no-undefined -Wl,--build-id=sha1 -Wl,-s \
   -o "$tmp/zip/system/lib64/libcompiler_rt.so" "$here/a36blur.c" "$here/builtins_support.c" "$tmp"/obj/*.o "$tmp/liblog.so" "$tmp/libdl.so" "$tmp/libc.so"
-[ -z "${PREBUILT:-}" ] || { mkdir -p "$here/../prebuilt"; cp "$tmp/zip/system/lib64/libcompiler_rt.so" "$here/../prebuilt/"; }
+if [ -n "${PREBUILT:-}" ]; then
+  mkdir -p "$here/../prebuilt"
+  cp "$tmp/zip/system/lib64/libcompiler_rt.so" "$here/../prebuilt/libcompiler_rt.so"
+fi
 cp "$here/test-module/"* "$tmp/zip/"
 cp "$here/../../module/features/live_blur.system.prop" "$tmp/zip/system.prop"
 rm -f "$out/a36-own-blur-test.zip"

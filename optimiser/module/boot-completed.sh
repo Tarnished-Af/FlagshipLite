@@ -3,6 +3,14 @@ MODDIR=${0%/*}
 . "$MODDIR/common.sh"
 # Right after DFRoot, System UI is still stock.
 [ ! -f "$MODDIR/skip_mount" ] || exit 0
+# Silence only the noisy quick-panel/UI tags (non-persistent; leaves zygote untouched).
+for t in QuickPanelLog PanelSplitOpenAnimator View WindowManager SurfaceFlinger \
+  ActivityManager SDM collectAsStateWithControl KeyguardUpdateMonitor \
+  QuickTileBoxItemLayout NowBarCardViewModel NowBarGradientBlurController \
+  QuickTile NotificationPanelView SecPanelSplitHelper BlurChoreographer \
+  PluginLockMediatorImpl; do
+  setprop "log.tag.$t" E 2>/dev/null || true
+done
 (
   sleep 10
   first=$(pidof com.android.systemui)

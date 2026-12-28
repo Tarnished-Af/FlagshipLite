@@ -35,8 +35,35 @@ if enabled now_brief && pm list packages -d --user 0 "$SS_PKG" 2>/dev/null | gre
   fi
 fi
 
+# Keep ClockPack disabled when this build replaces it with AODService (e.g. after a cold reboot).
+CP_PKG="com.samsung.android.app.clockpack"
+TAB=$(printf '\t')
+if [ -f "$MODDIR/features/whiteouts.tsv" ] \
+  && grep -Fq "system/priv-app/ClockPack_v80${TAB}aod_wallpaper" "$MODDIR/features/whiteouts.tsv" 2>/dev/null; then
+  if enabled aod_wallpaper; then
+    if pm list packages --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG" \
+      && ! pm list packages -d --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG"; then
+      am force-stop "$CP_PKG" >/dev/null 2>&1
+      if pm disable-user --user 0 "$CP_PKG" >/dev/null 2>&1; then
+        note "Disabled $CP_PKG for user 0"
+      else
+        note "Failed to disable $CP_PKG for user 0"
+      fi
+    fi
+  elif pm list packages -d --user 0 "$CP_PKG" 2>/dev/null | grep -Fxq "package:$CP_PKG"; then
+    if pm enable --user 0 "$CP_PKG" >/dev/null 2>&1; then
+      note "Re-enabled $CP_PKG for user 0"
+    else
+      note "Failed to re-enable $CP_PKG for user 0"
+    fi
+  fi
+fi
+
 # Install or remove the apps that live in /data, to match the chosen features.
 sh "$MODDIR/bin/a36ff" apps 2>&1 | while IFS= read -r LINE; do note "$LINE"; done
+
+# Keep Samsung software updates blocked by default unless the user turned the toggle off.
+sh "$MODDIR/bin/a36ff" updates init 2>&1 | while IFS= read -r LINE; do note "$LINE"; done
 
 # A soft reboot leaves an old watcher running.
 pkill -f "$MODDIR/bin/dex-watch.sh" 2>/dev/null

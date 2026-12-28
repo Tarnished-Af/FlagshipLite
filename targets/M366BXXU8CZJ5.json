@@ -1,0 +1,56 @@
+{
+  "firmware": "M366BXXU8CZJ5",
+  "model": "SM-M366B",
+  "description": "Flagship features for SM-M366B (M366BXXU8CZJ5), each with its own on/off switch.",
+  "omit_features": [
+    "aod_wallpaper"
+  ],
+  "extra_apks": [
+    {
+      "path": "system/priv-app/LiveEffectService/LiveEffectService.apk",
+      "module_path": "system/priv-app/LiveEffectService/LiveEffectService.apk",
+      "feature": "camera_gallery",
+      "package": "com.samsung.android.liveeffectservice",
+      "versionName": "9.0.00.4",
+      "versionCode": 900004000,
+      "size": 51849245,
+      "sha256": "85f6370ea224213a68e8da2146e6624656139881eda93753030bc873df59c5e9",
+      "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
+      "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/liveeffectservice/live-effect-service-9-0-00-4-release/live-effect-service-9-0-00-4-android-apk-download/",
+      "note": "Absent from stock M366BXXU8CZJ5; needed for Gallery Live effect (3DPHOTO)."
+    }
+  ],
+  "extra_generated_xmls": [
+    {
+      "path": "system/etc/permissions/privapp-permissions-com.samsung.android.liveeffectservice.xml",
+      "feature": "camera_gallery",
+      "generator": "permission_list",
+      "list": "privapp-permissions",
+      "apk_package": "com.samsung.android.liveeffectservice",
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "com.samsung.android.permission.SEM_MEDIA_CONTENTS",
+        "android.permission.WAKE_LOCK"
+      ]
+    }
+  ],
+  "feature_umount": {
+    "camera_gallery": "com.samsung.android.liveeffectservice"
+  },
+  "stock_flags": {
+    "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM": [
+      "remove",
+      ""
+    ],
+    "SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT": [
+      "set",
+      "TRUE"
+    ]
+  }
+}

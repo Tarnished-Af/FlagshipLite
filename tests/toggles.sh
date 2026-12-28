@@ -14,7 +14,7 @@ die() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }
 
 # --- 1. Real build.sh, stand-in inputs -------------------------------------
 mkdir -p "$W/repo" "$W/in" "$W/tools"
-cp -r "$REPO/build.sh" "$REPO/module" "$REPO/patch" "$REPO/manifest.json" "$W/repo/"
+cp -r "$REPO/build.sh" "$REPO/module" "$REPO/patch" "$REPO/targets" "$REPO/manifest.json" "$W/repo/"
 mkdir "$W/repo/native"; cp -r "$REPO/native/prebuilt" "$W/repo/native/"
 cat > "$W/tools/aapt2" <<'T'
 #!/usr/bin/env python3
@@ -59,21 +59,322 @@ open(f"{w}/stock.xml", "w").write(
     + "".join(f"    <{k}>{v}</{k}>\n" for k, v in body) + "</SecFloatingFeatureSet>\n")
 P
 [ -z "${A36_STOCK_XML:-}" ] || cp "$A36_STOCK_XML" "$W/stock.xml"
-PATH="$W/tools:$PATH" sh "$W/repo/build.sh" --apks "$W/in" --out "$W/out" >"$W/build.log" 2>&1 \
+PATH="$W/tools:$PATH" sh "$W/repo/build.sh" --firmware A366EXXUCDZIF --apks "$W/in" --out "$W/out" >"$W/build.log" 2>&1 \
   || { cat "$W/build.log"; die "build.sh"; }
 ZIP=$(ls "$W"/out/*.zip)
 ok "build.sh packs every file and maps it to a feature"
 # No tools and no inputs needed for the code-only zip.
-sh "$W/repo/build.sh" --no-apks --out "$W/out2" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--no-apks"; }
+sh "$W/repo/build.sh" --firmware A366EXXUCDZIF --no-apks --out "$W/out2" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--no-apks"; }
 python3 - "$W" "$ZIP" <<'P'
 import glob, sys, zipfile
 full = {i.filename: i.CRC for i in zipfile.ZipFile(sys.argv[2]).infolist()}
 code = {i.filename: i.CRC for i in zipfile.ZipFile(glob.glob(f"{sys.argv[1]}/out2/*code-only.zip")[0]).infolist()}
 assert [n for n in code if n.endswith((".apk", ".so"))] == ["payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"]  # our own
+assert "bin/dex4e1-ctl.sh" not in code
 missing = {n for n in full if n not in code}
 assert len(missing) == 7 + 4, missing            # APKs, MediaSearch libraries
 P
 ok "--no-apks leaves out exactly the APKs and what is inside them"
+
+# Universal zip (default, no --firmware): all 4 targets, direct APKMirror links, auto-detect customize.sh.
+sh "$W/repo/build.sh" --no-apks --out "$W/out_univ" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "universal build"; }
+python3 - "$W" "$REPO" <<'P'
+import glob, hashlib, os, subprocess, sys, zipfile
+w, repo = sys.argv[1], sys.argv[2]
+zpath = glob.glob(f"{w}/out_univ/FlagshipLite-*-code-only.zip")[0]
+assert os.path.basename(zpath).startswith("FlagshipLite-2."), zpath
+expected_fws = ["A366EXXUCDZIF", "A366BXXUCDZIF", "A366BXXSDDZK4", "M366BXXU8CZJ5"]
+exp_so = hashlib.sha256(open(f"{repo}/native/prebuilt/libcompiler_rt.so", "rb").read()).hexdigest()
+with zipfile.ZipFile(zpath) as z:
+    names = z.namelist()
+    assert [n for n in names if n.endswith((".apk", ".so"))] == [
+        "payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"
+    ]
+    assert "bin/dex4e1-ctl.sh" not in names
+    assert hashlib.sha256(z.read("payload/system/lib64/libcompiler_rt.so")).hexdigest() == exp_so
+    assert not any(n.startswith("targets/M366BXXU8CZJ5-aod/") for n in names)
+    for fw in expected_fws:
+        assert f"targets/{fw}/meta.prop" in names, fw
+        assert f"targets/{fw}/patch/feature_flags.tsv" in names, fw
+        apps = z.read(f"targets/{fw}/features/apps.tsv").decode()
+        assert "PhotoEditor 3.9.10.15\tPhotoEditor_3.9.10.15.apk\t" in apps, fw
+        needs = z.read(f"targets/{fw}/features/needs.tsv").decode()
+        for src_name, txt in (("apps.tsv", apps), ("needs.tsv", needs)):
+            for line in txt.splitlines():
+                cols = line.split("\t")
+                urls = [c for c in cols if c.startswith("http")]
+                for u in urls:
+                    assert u.startswith("https://www.apkmirror.com/apk/samsung-electronics-co-ltd/"), (fw, src_name, u)
+                    assert "?post_type=app_release" not in u, (fw, src_name, u)
+    # Simulate customize.sh auto-detection for unknown firmware and all 4 supported firmwares.
+    def run_customize(fw, stock_xml_text):
+        d = f"{w}/cust-{fw}"
+        os.makedirs(f"{d}/mod", exist_ok=True)
+        os.makedirs(f"{d}/sys/system/etc", exist_ok=True)
+        os.makedirs(f"{d}/bin", exist_ok=True)
+        os.makedirs(f"{d}/dl", exist_ok=True)
+        z.extractall(f"{d}/mod")
+        open(f"{d}/sys/system/etc/floating_feature.xml", "w").write(stock_xml_text)
+        with open(f"{d}/bin/getprop", "w") as gp:
+            gp.write(f'#!/bin/sh\ncase "$1" in\n  ro.build.version.incremental) echo "{fw}" ;;\n  ro.product.model) echo "TEST" ;;\nesac\n')
+        os.chmod(f"{d}/bin/getprop", 0o755)
+        harness = f"""
+MODPATH="{d}/mod"
+ui_print() {{ printf '%s\\n' "$*"; }}
+abort() {{ printf 'ABORT: %s\\n' "$*" >&2; exit 1; }}
+set_perm_recursive() {{ :; }}
+set_perm() {{ :; }}
+. "$MODPATH/customize.sh"
+"""
+        env = dict(
+            os.environ,
+            PATH=f"{d}/bin:" + os.environ["PATH"],
+            A36FF_SYSROOT=f"{d}/sys",
+            A36FF_DATA=f"{d}/data",
+            A36FF_CONF_DIR=f"{d}/conf",
+            A36FF_DOWNLOADS=f"{d}/dl",
+            A36FF_NO_LABEL="1",
+            A36FF_SHELL="1",
+            A36FF_FLUSH_WAIT="0",
+        )
+        return subprocess.run(["sh", "-c", harness], env=env, text=True, capture_output=True), f"{d}/mod"
+
+    # Already-patched XML containing BEST_FACE_MODE=GENIMAGE to verify customize.sh strips it on upgrade.
+    base_stock = open(f"{w}/stock.xml").read().replace(
+        "</SecFloatingFeatureSet>",
+        "    <SEC_FLOATING_FEATURE_GALLERY_CONFIG_BEST_FACE_MODE>GENIMAGE</SEC_FLOATING_FEATURE_GALLERY_CONFIG_BEST_FACE_MODE>\n</SecFloatingFeatureSet>",
+    )
+    r_bad, _ = run_customize("UNKNOWN_FW", base_stock)
+    assert r_bad.returncode != 0 and "Unsupported firmware" in r_bad.stderr, (r_bad.returncode, r_bad.stderr)
+    for fw in expected_fws:
+        r_ok, mdir = run_customize(fw, base_stock)
+        assert r_ok.returncode == 0, (fw, r_ok.stdout, r_ok.stderr)
+        assert not os.path.exists(f"{mdir}/targets"), fw
+        assert fw in open(f"{mdir}/module.prop").read(), fw
+        assert fw in open(f"{mdir}/features/live_blur.prop").read(), fw
+        out_xml = open(f"{mdir}/system/etc/floating_feature.xml").read()
+        assert "SEC_FLOATING_FEATURE_GALLERY_CONFIG_BEST_FACE_MODE" not in out_xml, fw
+        if fw == "M366BXXU8CZJ5":
+            assert not os.path.exists(f"{mdir}/features/aod_wallpaper.prop")
+            assert os.path.exists(f"{mdir}/payload/system/etc/permissions/privapp-permissions-com.samsung.android.liveeffectservice.xml")
+        else:
+            assert os.path.exists(f"{mdir}/features/aod_wallpaper.prop")
+P
+ok "universal zip packs all 4 targets, direct APKMirror links, and auto-detects firmware in customize.sh"
+
+# Firmware target build: overrides stock flags and firmware strings, uses unified blur lib and PhotoEditor 3.9.10.15.
+sh "$W/repo/build.sh" --firmware A366BXXSDDZK4 --no-apks --out "$W/out3" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--firmware A366BXXSDDZK4"; }
+if sh "$W/repo/build.sh" --firmware UNKNOWN_FW --no-apks --out "$W/out3" >/dev/null 2>&1; then die "accepted unknown firmware"; fi
+python3 - "$W" "$REPO" <<'P'
+import glob, hashlib, sys, zipfile
+w, repo = sys.argv[1], sys.argv[2]
+zpath = glob.glob(f"{w}/out3/FlagshipLite-A366BXXSDDZK4-*-code-only.zip")[0]
+with zipfile.ZipFile(zpath) as z:
+    assert [n for n in z.namelist() if n.endswith((".apk", ".so"))] == [
+        "payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"
+    ]
+    got_so = hashlib.sha256(z.read("payload/system/lib64/libcompiler_rt.so")).hexdigest()
+    exp_so = hashlib.sha256(open(f"{repo}/native/prebuilt/libcompiler_rt.so", "rb").read()).hexdigest()
+    assert got_so == exp_so, (got_so, exp_so)
+    t = z.read("features/live_blur.prop").decode()
+    assert "A366BXXSDDZK4" in t and "A366EXXUCDZIF" not in t, t
+    assert "A366B" in z.read("module.prop").decode()
+    assert "SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BSOH_SETTINGS\textras\tset\tTRUE" in z.read("patch/feature_flags.tsv").decode()
+    apps = z.read("features/apps.tsv").decode()
+    assert "PhotoEditor 3.9.10.15\tPhotoEditor_3.9.10.15.apk\t" in apps
+P
+ok "--firmware A366BXXSDDZK4 packs unified blur lib, stock flags and PhotoEditor 3.9.10.15"
+
+sh "$W/repo/build.sh" --firmware A366BXXUCDZIF --no-apks --out "$W/out3b" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--firmware A366BXXUCDZIF"; }
+python3 - "$W" "$REPO" <<'P'
+import glob, hashlib, sys, zipfile
+w, repo = sys.argv[1], sys.argv[2]
+zpath = glob.glob(f"{w}/out3b/FlagshipLite-A366BXXUCDZIF-*-code-only.zip")[0]
+with zipfile.ZipFile(zpath) as z:
+    assert [n for n in z.namelist() if n.endswith((".apk", ".so"))] == [
+        "payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"
+    ]
+    got_so = hashlib.sha256(z.read("payload/system/lib64/libcompiler_rt.so")).hexdigest()
+    exp_so = hashlib.sha256(open(f"{repo}/native/prebuilt/libcompiler_rt.so", "rb").read()).hexdigest()
+    assert got_so == exp_so, (got_so, exp_so)
+    t = z.read("features/live_blur.prop").decode()
+    assert "A366BXXUCDZIF" in t and "A366EXXUCDZIF" not in t, t
+    assert "A366B" in z.read("module.prop").decode()
+    assert "SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BSOH_SETTINGS\textras\tset\tTRUE" in z.read("patch/feature_flags.tsv").decode()
+    apps = z.read("features/apps.tsv").decode()
+    assert "PhotoEditor 3.9.10.15\tPhotoEditor_3.9.10.15.apk\t" in apps
+P
+ok "--firmware A366BXXUCDZIF packs unified blur lib, stock flags and PhotoEditor 3.9.10.15"
+
+# M36 target build: omitted aod_wallpaper, stock flags, unified blur lib, LiveEffectService.
+sh "$W/repo/build.sh" --firmware M366BXXU8CZJ5 --no-apks --out "$W/out4" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--firmware M366BXXU8CZJ5"; }
+python3 - "$W" "$REPO" <<'P'
+import glob, hashlib, json, os, subprocess, sys, zipfile
+w, repo = sys.argv[1], sys.argv[2]
+zpath = glob.glob(f"{w}/out4/FlagshipLite-M366BXXU8CZJ5-*-code-only.zip")[0]
+with zipfile.ZipFile(zpath) as z:
+    names = z.namelist()
+    assert [n for n in names if n.endswith((".apk", ".so"))] == [
+        "payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"
+    ]
+    got_so = hashlib.sha256(z.read("payload/system/lib64/libcompiler_rt.so")).hexdigest()
+    exp_so = hashlib.sha256(open(f"{repo}/native/prebuilt/libcompiler_rt.so", "rb").read()).hexdigest()
+    assert got_so == exp_so, (got_so, exp_so)
+    t = z.read("features/live_blur.prop").decode()
+    assert "M366BXXU8CZJ5" in t and "A366EXXUCDZIF" not in t, t
+    mp = z.read("module.prop").decode()
+    assert "id=a36_flagship_clean\n" in mp and "name=FlagshipLite\n" in mp and "M366B" in mp, mp
+    feat_props = sorted(n for n in names if n.startswith("features/") and n.endswith(".prop") and not n.endswith(".system.prop"))
+    assert "features/aod_wallpaper.prop" not in feat_props and len(feat_props) == 12, feat_props
+    ff_tsv = z.read("patch/feature_flags.tsv").decode()
+    assert "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM\taod_wallpaper\tremove\t" in ff_tsv
+    assert "SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT\tlive_blur\tset\tTRUE" in ff_tsv
+    assert "payload/system/etc/permissions/privapp-permissions-com.samsung.android.liveeffectservice.xml" in names
+    assert "LiveEffectService 9.0.00.4" in z.read("features/needs.tsv").decode()
+    assert "umount=com.samsung.android.liveeffectservice" in z.read("features/camera_gallery.prop").decode()
+    m36mod = f"{w}/m36mod"
+    z.extractall(m36mod)
+# End-to-end a36ff apply on an M36-shaped stock XML (AOD_ITEM absent, WIDE_COLOR_GAMUT TRUE).
+stock_lines = [l for l in open(f"{w}/stock.xml") if "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM" not in l]
+stock_lines.insert(-1, "    <SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>TRUE</SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>\n")
+open(f"{w}/m36_stock.xml", "w").write("".join(stock_lines))
+os.makedirs(f"{m36mod}/base", exist_ok=True)
+subprocess.run(["sh", "-c", f"""
+abort() {{ echo "$1" >&2; exit 1; }}
+. "{m36mod}/lib/ff_patch.sh"
+{{ printf 'KEY\\tACTION\\tVALUE\\n'; sed 1d "{m36mod}/patch/feature_flags.tsv" | cut -f 1,3,4; }} > "{m36mod}/base/reset.tsv"
+ff_patch_file "{w}/m36_stock.xml" "{m36mod}/base/reset.tsv" "{m36mod}/base/floating_feature.xml" || exit 1
+rm -f "{m36mod}/base/reset.tsv"
+"""], check=True)
+env = dict(os.environ, A36FF_NO_LABEL="1", A36FF_CONF_DIR=f"{w}/m36conf", A36FF_DOWNLOADS=f"{w}/empty_dl", A36FF_SHELL="1")
+os.makedirs(f"{w}/empty_dl", exist_ok=True)
+subprocess.run(["sh", f"{m36mod}/bin/a36ff", "apply"], env=env, check=True, stdout=subprocess.DEVNULL)
+out_xml = open(f"{m36mod}/system/etc/floating_feature.xml").read()
+assert "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM" not in out_xml
+assert "SEC_FLOATING_FEATURE_GALLERY_CONFIG_BEST_FACE_MODE" not in out_xml
+assert "<SEC_FLOATING_FEATURE_LCD_CONFIG_AOD_FULLSCREEN>0</SEC_FLOATING_FEATURE_LCD_CONFIG_AOD_FULLSCREEN>" in out_xml
+assert "<SEC_FLOATING_FEATURE_LCD_CONFIG_AOD_BRIGHTNESS_ANIMATION>0</SEC_FLOATING_FEATURE_LCD_CONFIG_AOD_BRIGHTNESS_ANIMATION>" in out_xml
+assert "<SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>TRUE</SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>" in out_xml
+j = json.loads(subprocess.check_output(["sh", f"{m36mod}/bin/a36ff", "json"], env=env, text=True))
+fids = [f["id"] for f in j["features"]]
+assert len(fids) == 12 and "aod_wallpaper" not in fids, fids
+assert subprocess.run(["sh", f"{m36mod}/bin/a36ff", "on", "aod_wallpaper"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0
+# Alt hash allowlist check: wrong SHA-256 of matching size is rejected, allowlisted alt SHA-256 is accepted.
+ssco_alt_data = b"A" * 17
+ssco_alt_sha = hashlib.sha256(ssco_alt_data).hexdigest()
+needs_p = f"{m36mod}/features/needs.tsv"
+needs_txt = open(needs_p).read().splitlines()
+for idx, line in enumerate(needs_txt):
+    if line.startswith("system/priv-app/SemanticSearchCore/SemanticSearchCore.apk\t"):
+        cols = line.split("\t")
+        while len(cols) < 8:
+            cols.append("")
+        cols[7] = (cols[7] + " " if cols[7] else "") + f"{len(ssco_alt_data)}:{ssco_alt_sha}"
+        needs_txt[idx] = "\t".join(cols)
+open(needs_p, "w").write("\n".join(needs_txt) + "\n")
+open(f"{w}/empty_dl/bad_ssco.apk", "wb").write(b"B" * len(ssco_alt_data))
+bad_out = subprocess.check_output(["sh", f"{m36mod}/bin/a36ff", "import"], env=env, text=True)
+assert "damaged or a different build" in bad_out and not os.path.exists(f"{m36mod}/payload/system/priv-app/SemanticSearchCore/SemanticSearchCore.apk")
+open(f"{w}/empty_dl/good_alt_ssco.apk", "wb").write(ssco_alt_data)
+j_alt = json.loads(subprocess.check_output(["sh", f"{m36mod}/bin/a36ff", "json"], env=env, text=True))
+nl = [f for f in j_alt["features"] if f["id"] == "nl_search"][0]
+assert any(x["name"].startswith("SemanticSearchCore") and x["found"] for x in nl["files"]), nl["files"]
+good_out = subprocess.check_output(["sh", f"{m36mod}/bin/a36ff", "import"], env=env, text=True)
+assert "Added SemanticSearchCore" in good_out and os.path.exists(f"{m36mod}/payload/system/priv-app/SemanticSearchCore/SemanticSearchCore.apk")
+subprocess.run(["sh", f"{m36mod}/bin/a36ff", "off", "live_blur"], env=env, check=True, stdout=subprocess.DEVNULL)
+out_xml2 = open(f"{m36mod}/system/etc/floating_feature.xml").read()
+assert "<SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>TRUE</SEC_FLOATING_FEATURE_LCD_SUPPORT_WIDE_COLOR_GAMUT>" in out_xml2
+assert "SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG" not in out_xml2
+P
+ok "--firmware M366BXXU8CZJ5 builds cleanly with M36 name, LiveEffectService, alt hashes and stock flags"
+
+# M36 AOD target build: whiteout ClockPack_v80, auto-disable/re-enable com.samsung.android.app.clockpack.
+sh "$W/repo/build.sh" --firmware M366BXXU8CZJ5-aod --no-apks --out "$W/out5" >"$W/build.log" 2>&1 || { cat "$W/build.log"; die "--firmware M366BXXU8CZJ5-aod"; }
+python3 - "$W" <<'P'
+import glob, os, subprocess, sys, zipfile
+w = sys.argv[1]
+zpath = glob.glob(f"{w}/out5/FlagshipLite-M36-M366BXXU8CZJ5-aod-*-code-only.zip")[0]
+aodmod = f"{w}/m36aod"
+with zipfile.ZipFile(zpath) as z:
+    names = z.namelist()
+    assert [n for n in names if n.endswith((".apk", ".so"))] == [
+        "payload/system/lib64/libcompiler_rt.so", "assets/apks/DexButton_1.0.apk"
+    ]
+    assert "system/priv-app/ClockPack_v80\taod_wallpaper" in z.read("features/whiteouts.tsv").decode()
+    assert "AODService_v80.apk" in z.read("features/needs.tsv").decode()
+    z.extractall(aodmod)
+
+os.makedirs(f"{aodmod}/base", exist_ok=True)
+os.makedirs(f"{w}/aodbin", exist_ok=True)
+os.makedirs(f"{w}/aod_dl", exist_ok=True)
+subprocess.run(["sh", "-c", f"""
+abort() {{ echo "$1" >&2; exit 1; }}
+. "{aodmod}/lib/ff_patch.sh"
+{{ printf 'KEY\\tACTION\\tVALUE\\n'; sed 1d "{aodmod}/patch/feature_flags.tsv" | cut -f 1,3,4; }} > "{aodmod}/base/reset.tsv"
+ff_patch_file "{w}/m36_stock.xml" "{aodmod}/base/reset.tsv" "{aodmod}/base/floating_feature.xml" || exit 1
+rm -f "{aodmod}/base/reset.tsv"
+"""], check=True)
+
+cp_state = f"{w}/cp_state"
+calls = f"{w}/aod_calls"
+open(cp_state, "w").write("enabled\n")
+open(calls, "w").write("")
+with open(f"{w}/aodbin/pm", "w") as f:
+    f.write(f"""#!/bin/sh
+echo "pm $*" >> "{calls}"
+S=$(cat "{cp_state}")
+case "$*" in
+  "list packages -d --user 0 com.samsung.android.app.clockpack") [ "$S" = disabled ] && echo package:com.samsung.android.app.clockpack ;;
+  "list packages --user 0 com.samsung.android.app.clockpack") echo package:com.samsung.android.app.clockpack ;;
+  "disable-user --user 0 com.samsung.android.app.clockpack") [ "$S" = stuck ] && exit 1; echo disabled > "{cp_state}" ;;
+  "enable --user 0 com.samsung.android.app.clockpack") [ "$S" = stuck ] && exit 1; echo enabled > "{cp_state}" ;;
+esac
+exit 0
+""")
+with open(f"{w}/aodbin/am", "w") as f:
+    f.write(f'#!/bin/sh\necho "am $*" >> "{calls}"\n')
+os.chmod(f"{w}/aodbin/pm", 0o755)
+os.chmod(f"{w}/aodbin/am", 0o755)
+
+env = dict(
+    os.environ,
+    PATH=f"{w}/aodbin:" + os.environ["PATH"],
+    A36FF_NO_LABEL="1",
+    A36FF_FLUSH_WAIT="0",
+    A36FF_CONF_DIR=f"{w}/aodconf",
+    A36FF_DOWNLOADS=f"{w}/aod_dl",
+    A36FF_SHELL="1",
+)
+# 1. AODService APK missing -> aod_wallpaper is in wait state -> ClockPack stays enabled.
+subprocess.run(["sh", f"{aodmod}/bin/a36ff", "apply"], env=env, check=True, stdout=subprocess.DEVNULL)
+assert open(cp_state).read().strip() == "enabled"
+assert "disable-user" not in open(calls).read()
+
+# 2. Place AODService APK -> aod_wallpaper becomes active -> ClockPack is disabled.
+os.makedirs(f"{aodmod}/payload/system/priv-app/AODService_v80", exist_ok=True)
+open(f"{aodmod}/payload/system/priv-app/AODService_v80/AODService_v80.apk", "wb").write(b"aod")
+subprocess.run(["sh", f"{aodmod}/bin/a36ff", "apply"], env=env, check=True, stdout=subprocess.DEVNULL)
+assert open(cp_state).read().strip() == "disabled"
+assert "pm disable-user --user 0 com.samsung.android.app.clockpack" in open(calls).read()
+assert "SEC_FLOATING_FEATURE_GALLERY_CONFIG_BEST_FACE_MODE" not in open(f"{aodmod}/system/etc/floating_feature.xml").read()
+
+# 3. Re-running apply while already disabled is a no-op for ClockPack.
+open(calls, "w").write("")
+subprocess.run(["sh", f"{aodmod}/bin/a36ff", "apply"], env=env, check=True, stdout=subprocess.DEVNULL)
+assert "disable-user" not in open(calls).read()
+
+# 4. Turning aod_wallpaper off re-enables ClockPack.
+subprocess.run(["sh", f"{aodmod}/bin/a36ff", "off", "aod_wallpaper"], env=env, check=True, stdout=subprocess.DEVNULL)
+assert open(cp_state).read().strip() == "enabled"
+assert "pm enable --user 0 com.samsung.android.app.clockpack" in open(calls).read()
+
+# 5. A failed disable aborts without changing config or applied state.
+open(cp_state, "w").write("stuck\n")
+r = subprocess.run(["sh", f"{aodmod}/bin/a36ff", "on", "aod_wallpaper"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+assert r.returncode != 0
+assert "aod_wallpaper=off" in open(f"{w}/aodconf/features.conf").read()
+P
+ok "--firmware M366BXXU8CZJ5-aod disables ClockPack when AOD is on and re-enables it when off"
 
 # --- 2. Reference: what 1.11.3 puts on the phone, with our blur file ---------------------------
 cat > "$W/ref.sh" <<'T'
@@ -121,15 +422,26 @@ suite() {
   SH=$1; NAME=$2; R="$W/run-$NAME"; M="$R/modules/a36_flagship_clean"; CALLS="$R/calls"
   mkdir -p "$M" "$R/bin" "$R/sys"
   python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$ZIP" "$M"
-  : > "$CALLS"; echo enabled > "$R/ss"; echo boot-1 > "$R/boot"
+  : > "$CALLS"; echo enabled > "$R/ss"; echo enabled > "$R/upd-so"; echo enabled > "$R/upd-dm"; echo boot-1 > "$R/boot"
   cat > "$R/bin/pm" <<T
 #!/bin/sh
 echo "pm \$*" >> "$CALLS"
 S=\$(cat "$R/ss")
+SO=\$(cat "$R/upd-so")
+DM=\$(cat "$R/upd-dm")
 case "\$*" in
+  "list packages -d --user 0 com.sec.android.soagent") [ "\$SO" = disabled ] && echo package:com.sec.android.soagent ;;
+  "list packages -d --user 0 com.wssyncmldm") [ "\$DM" = disabled ] && echo package:com.wssyncmldm ;;
+  "list packages --user 0 com.sec.android.soagent") echo package:com.sec.android.soagent ;;
+  "list packages --user 0 com.wssyncmldm") echo package:com.wssyncmldm ;;
+  "disable-user --user 0 com.sec.android.soagent") [ "\$SO" = stuck ] && exit 1; echo disabled > "$R/upd-so" ;;
+  "disable-user --user 0 com.wssyncmldm") [ "\$DM" = stuck ] && exit 1; echo disabled > "$R/upd-dm" ;;
+  "enable --user 0 com.sec.android.soagent") [ "\$SO" = stuck ] && exit 1; echo enabled > "$R/upd-so" ;;
+  "enable --user 0 com.wssyncmldm") [ "\$DM" = stuck ] && exit 1; echo enabled > "$R/upd-dm" ;;
   "list packages -d"*) [ "\$S" = disabled ] && echo package:com.samsung.android.smartsuggestions ;;
-  "list packages -s com.samsung.android.offline"*) ;;
+  "list packages -s com.samsung.android.offline"*|"list packages -s io.github.tarnishedaf.dexbutton") ;;
   "list packages -s"*) echo "package:\$4" ;;
+  "path com.sec.android.mimage.photoretouching") cat "$R/pe-path" 2>/dev/null || echo "package:/data/app/PhotoEditor/base.apk" ;;
   "install "*) N=\$(wc -c | tr -d ' '); [ "\$N" = "\$4" ] || exit 1; echo "\$N" > "$R/app-size" ;;
   "list packages"*) echo package:com.samsung.android.smartsuggestions ;;
   disable-user*) [ "\$S" = stuck ] && exit 1; echo disabled > "$R/ss" ;;
@@ -233,7 +545,7 @@ P
   ff install offline_llm | grep -q '^Installed OfflineLanguageModel' || die "$NAME: install from Download"
   [ "$(cat "$R/app-size")" = "$(wc -c < "$LMF" | tr -d ' ')" ] || die "$NAME: wrong file installed"
   grep -q "^cmd statusbar add-tile $DB/.DexTile" "$CALLS" || die "$NAME: DeX button not added"
-  echo 390916100 > "$R/code-$PE"; echo 1 > "$R/code-$DB"; echo 400119000 > "$R/code-$LM"; : > "$CALLS"
+  echo 391015100 > "$R/code-$PE"; echo 1 > "$R/code-$DB"; echo 400119000 > "$R/code-$LM"; : > "$CALLS"
   ff apps; grep -q '^pm install' "$CALLS" && die "$NAME: reinstalled a current app"
   ok "$NAME: apps install once, by size and checksum, under any file name"
 
@@ -287,6 +599,28 @@ P
   fi
   ok "$NAME: switching features runs no other package command"
 
+  # Software updates blocker (blocked by default via updates init, instant toggle, remembers user choice).
+  [ "$(ff updates status)" = "allowed" ] || die "$NAME: initial updates status"
+  ff json | grep -q '"updates":"allowed"' || die "$NAME: json updates allowed"
+  ff updates init >/dev/null || die "$NAME: updates init default block"
+  [ "$(ff updates status)" = "blocked" ] || die "$NAME: updates init did not block by default"
+  [ "$(cat "$R/upd-so")" = "disabled" ] && [ "$(cat "$R/upd-dm")" = "disabled" ] || die "$NAME: updater pkgs not disabled by init"
+  ff json | grep -q '"updates":"blocked"' || die "$NAME: json updates blocked"
+  echo enabled > "$R/upd-so"
+  [ "$(ff updates status)" = "partial" ] || die "$NAME: updates partial status"
+  ff updates allow >/dev/null || die "$NAME: updates allow"
+  [ "$(ff updates status)" = "allowed" ] || die "$NAME: updates re-enabled status"
+  [ "$(cat "$R/upd-so")" = "enabled" ] && [ "$(cat "$R/upd-dm")" = "enabled" ] || die "$NAME: updater pkgs not enabled"
+  ff updates init >/dev/null || die "$NAME: updates init after allow"
+  [ "$(ff updates status)" = "allowed" ] || die "$NAME: updates init overrode user allow choice"
+  ff updates block >/dev/null || die "$NAME: updates block"
+  [ "$(ff updates status)" = "blocked" ] || die "$NAME: updates blocked status"
+  echo enabled > "$R/upd-so"; echo enabled > "$R/upd-dm"
+  echo stuck > "$R/upd-dm"
+  if ff updates block >/dev/null 2>&1; then die "$NAME: updates block ignored failure"; fi
+  echo enabled > "$R/upd-dm"
+  ok "$NAME: software updates blocker defaults to blocked, respects user allow, and toggles both packages"
+
   # Samsung DeX: the picker first, then the touchpad once a screen is connected.
   mv "$R/bin/dumpsys" "$R/bin/dumpsys.apps"
   printf '#!/bin/sh\ncat "%s/display"\n' "$R" > "$R/bin/dumpsys"; chmod +x "$R/bin/dumpsys"
@@ -303,6 +637,28 @@ P
   [ "$(grep -c TouchpadActivity "$CALLS")" = 2 ] || die "$NAME: DeX touchpad"
   mv "$R/bin/dumpsys.apps" "$R/bin/dumpsys"
   ok "$NAME: DeX opens the picker, then the touchpad once a screen is connected"
+
+  # Safe uninstall: disables Smart Suggestions, re-enables updates, removes/reverts all 3 /data apps, marks remove.
+  echo enabled > "$R/ss"
+  echo disabled > "$R/upd-so"; echo disabled > "$R/upd-dm"
+  echo 391015100 > "$R/code-$PE"; echo 1 > "$R/code-$DB"; echo 400119000 > "$R/code-$LM"
+  : > "$CALLS"
+  ff json | grep -q '"removing":false' || die "$NAME: json removing before uninstall"
+  ff uninstall > "$R/uninst.out" || die "$NAME: uninstall failed"
+  [ "$(cat "$R/ss")" = disabled ] || die "$NAME: uninstall left Smart Suggestions enabled"
+  [ "$(cat "$R/upd-so")" = enabled ] && [ "$(cat "$R/upd-dm")" = enabled ] || die "$NAME: uninstall left updates blocked"
+  grep -Fxq "pm uninstall $DB" "$CALLS" || die "$NAME: uninstall missed DeX Button"
+  grep -Fxq "pm uninstall $LM" "$CALLS" || die "$NAME: uninstall missed OfflineLanguageModel"
+  grep -Fxq "pm uninstall-system-updates $PE" "$CALLS" || die "$NAME: uninstall missed PhotoEditor revert"
+  echo "package:/system/priv-app/PhotoEditor_Full/PhotoEditor_Full.apk" > "$R/pe-path"
+  : > "$CALLS"
+  ff uninstall | grep -q "already at its stock version" || die "$NAME: stock PhotoEditor not recognized"
+  grep -q "pm uninstall-system-updates $PE" "$CALLS" && die "$NAME: called uninstall-system-updates on stock PhotoEditor"
+  grep -q 'pm clear' "$CALLS" && die "$NAME: uninstall ran pm clear"
+  [ ! -e "$R/conf" ] || die "$NAME: uninstall left config dir"
+  [ -f "$M/remove" ] || die "$NAME: uninstall did not create remove flag"
+  ff json | grep -q '"removing":true' || die "$NAME: json removing after uninstall"
+  ok "$NAME: uninstall cleans apps, disables Smart Suggestions, re-enables updates and marks removal"
 }
 
 # The shells run side by side; each works in its own folder.
