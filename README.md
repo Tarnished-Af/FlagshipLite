@@ -2,14 +2,15 @@
   <img src="docs/images/banner.jpg" alt="FlagshipLite A36: quick panel, lock screen and glass clock on a Galaxy A36 5G" width="100%">
 </p>
 
-# FlagshipLite A36
+# FlagshipLite
 
-A KernelSU module that brings Galaxy S features to the Samsung Galaxy A36 5G: live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief and smoother animations. Every feature has its own switch.
+A universal KernelSU module that brings Galaxy S features to DFRoot-rooted Samsung Galaxy devices (currently Galaxy A36 5G and Galaxy M36 5G): live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief and smoother animations. Every feature has its own switch.
 
 **Version 2.2.0** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
 
 > [!WARNING]
 > - **Supported firmwares (auto-detected at flash time):** `A366EXXUCDZIF` (`SM-A366E`), `A366BXXUCDZIF` and `A366BXXSDDZK4` (`SM-A366B`), and `M366BXXU8CZJ5` (`SM-M366B`). The blur code is made for these exact builds and does nothing on any other firmware.
+> - **DFRoot is patched in the December security update and newer firmware**, and bootloader updates cannot be downgraded. FlagshipLite blocks Samsung software updates by default to protect your root.
 > - **Use Hybrid Mount in OverlayFS mode, not Magic Mount.** Magic Mount makes the phone start very slowly.
 
 The repository and the release zip contain **no Samsung files**. You download the Samsung apps yourself, and the module checks each one before using it.
@@ -68,7 +69,7 @@ Call Screening, Interpreter live audio and AI photo edits need **Live blur on**,
 
 | | Tested with |
 | --- | --- |
-| **Phone** | Galaxy A36 5G (`SM-A366E`), firmware `A366EXXUCDZIF` |
+| **Supported phones** | Galaxy A36 5G (`SM-A366E`: `A366EXXUCDZIF`; `SM-A366B`: `A366BXXUCDZIF`, `A366BXXSDDZK4`) and Galaxy M36 5G (`SM-M366B`: `M366BXXU8CZJ5`) |
 | **Root** | [DFRoot by diabl0w](https://github.com/diabl0w/DFRoot) v4.7 |
 | **KernelSU** | [KernelSU by diabl0w](https://github.com/diabl0w/KernelSU/releases) v2.2 (32687), the Samsung version |
 | **Mount module** | [Hybrid Mount](https://github.com/Hybrid-Mount/meta-hybrid_mount) 6.3.0 in OverlayFS mode |
@@ -102,7 +103,7 @@ DFRoot is temporary root. The bootloader stays locked, and a normal restart brin
 
    <img src="docs/images/step-soft-restart.webp" alt="KernelSU power menu with Soft restart outlined" width="300">
 6. **Umount setting.** In KernelSU Manager, under **Superuser**, turn **Umount modules** off for [these 8 apps](#umount-list), or turn it off for all apps at once as described there.
-7. **Check.** Open the module's screen. It shows every switch, and a **Download** button for any app that is still missing.
+7. **Check.** Open the module's screen. It shows every switch, direct APKMirror **Download** buttons for any missing app, a **Block software updates** toggle (on by default), and an **Uninstall FlagshipLite** button.
 
 If you add an app later, tap **Add found files** on the module screen and soft reboot again. The rest of the module works in the meantime.
 
@@ -121,10 +122,10 @@ Search APKMirror for the package name and exact version. If there are several va
 | Samsung AI Core | `com.samsung.android.aicore` | `2.1.09.57` | `210957300` | 25 MB | `8b23504d5ae6e48f3b5a44e035dee99c6996422baa16b5b09b763f455ab2d546` |
 | Samsung Smart Suggestions | `com.samsung.android.smartsuggestions` | `7.3.30.7` | `733007000` | 342 MB | `b9e83520c23a492f03c2973a0505dd27046a1fa45748dacb74c966e9f4ab0da1` |
 | Semantic Search Core | `com.samsung.android.ssco` | `1.0.00.1` | `100001000` | 54 KB | `1f6c227721706779bc8ff1ef61c96fdf477ed29d0e03562d6bd954c7827b4c2c` |
-| Photo Editor | `com.sec.android.mimage.photoretouching` | `3.9.09.16` | `390916100` | 67 MB | `0fcf05f0f79c1cea1ca5871d6b22a0b3966c458529e22b37584153f026c39486` |
+| Photo Editor | `com.sec.android.mimage.photoretouching` | `3.9.10.15` | `391015100` | 67 MB | `8ef8a3bb89f91fea4fe161cf08daa982d6ca5ff4ff803fe5b19d0df39c6e023a` |
 | Offline Language Model | `com.samsung.android.offline.languagemodel` | `4.0.01.19` | `400119000` | 3.13 GB | `56efb95e93b31201447e0348c323e7138962e2e673ada282d4311e4668f889b2` |
 
-Offline Language Model is optional. Whether Interpreter text translation works without it has not been tested.
+`SM-M366B` (`M366BXXU8CZJ5`) also uses **LiveEffectService** (`com.samsung.android.liveeffectservice`, `9.0.00.4`, `900004000`, 52 MB, `85f6370ea224213a68e8da2146e6624656139881eda93753030bc873df59c5e9`). Offline Language Model is optional. Whether Interpreter text translation works without it has not been tested.
 
 All 8 are signed with the Samsung certificate whose SHA-256 is
 `34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42`.
@@ -165,6 +166,11 @@ Or turn off **Umount modules by default** in KernelSU's settings, which covers a
 - Leave a few minutes between soft reboots.
 
 If something goes wrong, a normal restart always starts the stock system. You can then turn the module off in KernelSU Manager. If a module crashes the phone as soon as root starts, turn on **Disable KSU Modules** in DFRoot's settings first: the next run starts with all modules disabled.
+
+## Software updates & uninstall
+
+- **Software updates (blocked by default):** FlagshipLite disables Samsung's updater apps (`com.sec.android.soagent` and `com.wssyncmldm`) immediately so an OTA update cannot close DFRoot. Turn off **Block software updates** on the module screen when you want to check for or install an update.
+- **Safe uninstall:** Use **Uninstall FlagshipLite** at the bottom of the module screen instead of just removing the module in KernelSU Manager. It disables Smart Suggestions if Now Brief is on, uninstalls DeX Button and Offline Language Model (~1.5 GB), reverts Photo Editor to stock, re-enables Samsung software updates, cleans saved config, and queues module removal for your next reboot.
 
 ## Turning features on and off
 
