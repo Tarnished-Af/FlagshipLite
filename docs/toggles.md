@@ -42,7 +42,7 @@ Nothing reboots by itself.
 - **Apps that stock does not have** (AI Core, MediaSearch, Semantic Search Core, Interpreter, HW Resource Share): Android deletes a system app's data when the app is missing at boot. This is Android's own behavior and also happens at every cold reboot; see [Known Issues](known-issues.md), section 8.
 - **Smart Suggestions:** disabled for user 0 before the folder is swapped, because the older stock version can crash if it comes back enabled. Stock ships it disabled.
 - **Photo Editor:** goes back to the stock version after the soft reboot.
-- **OfflineLanguageModel:** is uninstalled after the soft reboot, together with its data.
+- **OfflineLanguageModel, Creative Studio, Samsung Vision Model:** each is uninstalled after the soft reboot, together with its data, when its feature is turned off.
 - **Samsung DeX:** the DeX button app is uninstalled after the soft reboot.
 - **Live blur:** its `system.prop` values stay in memory until a cold reboot.
 
@@ -62,8 +62,8 @@ Commands: `a36ff files` lists what is missing, `a36ff import` adds what is in Do
 
 `photo_assist`, `offline_llm`, `creative_studio`, `weather_wallpaper` and `dex` each have an app that lives in `/data`. `build.sh` writes the list to `features/apps.tsv` from `manifest.json`.
 
-- **Install:** `boot-completed.sh` installs the app after the soft reboot if the feature is on and the app is missing or older. The DeX button is our own app and always comes from the zip. Photo Editor comes from the zip, or from Download with a `--no-apks` zip such as the release. The language model is 3.13 GB, so the module looks for it in the phone's Download folder under any file name, and checks its size and SHA-256 before installing. After that the file in Download can be deleted.
-- **Buttons:** the module screen shows **Download** (opens an APKMirror search for the exact version) when the file is missing, and **Install now** when it is there. The command is `a36ff install offline_llm`.
+- **Install:** `boot-completed.sh` installs the app after the soft reboot if the feature is on and the app is missing or older. The DeX button is our own app and always comes from the zip. Photo Editor comes from the zip, or from Download with a `--no-apks` zip such as the release. OfflineLanguageModel (3.13 GB), Creative Studio (90 MB) and Samsung Vision Model (1.50 GB) are optional `/data` apps: the module looks for each one in the phone's Download folder under any file name, and checks its size and SHA-256 before installing. After that the file in Download can be deleted.
+- **Buttons:** the module screen shows **Download** (opens the direct APKMirror page for the exact version) when the file is missing, and **Install now** when it is there. The command is `a36ff install <feature>` (for example `a36ff install creative_studio`).
 - **Remove:** happens only when you switch the feature off, once, after the next soft reboot. Switching it back on before the reboot cancels it. An app you later install by hand is left alone.
 
 ## Setting up after a factory reset

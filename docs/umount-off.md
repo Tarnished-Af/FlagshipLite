@@ -16,3 +16,10 @@ The other way is to turn off **Umount modules by default** in KernelSU's setting
 | `com.samsung.android.smartsuggestions` | Smart Suggestions (Now Brief) |
 | `com.sec.android.mimage.photoretouching` | Photo Editor / Photo Assist |
 | `com.samsung.android.visual.cloudcore` | Visual Cloud Core |
+
+## Additional packages on Galaxy M36 5G (`SM-M366B` / `M366BXXU8CZJ5`)
+
+| Package | Role |
+| --- | --- |
+| `com.samsung.android.liveeffectservice` | Gallery Live Effect (`camera_gallery`) |
+| `com.samsung.android.app.aodservice` | Always On Display (`aod_wallpaper`) |

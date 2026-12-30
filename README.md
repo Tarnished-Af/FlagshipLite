@@ -4,7 +4,7 @@
 
 # FlagshipLite
 
-A universal KernelSU module that brings Galaxy S features to DFRoot-rooted Samsung Galaxy devices (currently Galaxy A36 5G and Galaxy M36 5G): live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief and smoother animations. Every feature has its own switch.
+A universal KernelSU module that brings Galaxy S features to DFRoot-rooted Samsung Galaxy devices (currently Galaxy A36 5G and Galaxy M36 5G): live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief, Weather wallpaper, Creative Studio and smoother animations. All 15 features have their own switch.
 
 **Version 2.2.1** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
 
@@ -63,7 +63,7 @@ These are switched on too, but have no separate test result yet:
 | **Camera Share** | Share the camera with nearby Galaxy devices |
 | **Camera and Gallery extras** | Face restoration, AI upscaler, star trails and other flags |
 | **Small extras** | Battery health, Smart View app casting, voice memo mode, transition sound |
-| **Offline language model** | Lets apps use the on-device model; needs a separate 3.13 GB app |
+| **Offline language model** | Lets apps use the on-device model (also unlocks Call Brief and Notification Highlights); needs a separate 3.13 GB app |
 
 Call Screening, Interpreter live audio and AI photo edits need **Live blur on**, because their fixes are in the same library.
 
@@ -114,7 +114,7 @@ If you add an app later, tap **Add found files** on the module screen and soft r
 Search APKMirror for the package name and exact version. If there are several variants, take arm64-v8a with the size below. The module refuses a file whose size or SHA-256 differs.
 
 <details>
-<summary><b>Show the 8 apps</b> (about 0.7 GB, plus the optional 3.13 GB language model)</summary>
+<summary><b>Show the Samsung apps</b> (about 0.7 GB core, plus optional `/data` apps)</summary>
 
 | App | Package | Version | versionCode | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -124,12 +124,14 @@ Search APKMirror for the package name and exact version. If there are several va
 | Samsung AI Core | `com.samsung.android.aicore` | `2.1.09.57` | `210957300` | 25 MB | `8b23504d5ae6e48f3b5a44e035dee99c6996422baa16b5b09b763f455ab2d546` |
 | Samsung Smart Suggestions | `com.samsung.android.smartsuggestions` | `7.3.30.7` | `733007000` | 342 MB | `b9e83520c23a492f03c2973a0505dd27046a1fa45748dacb74c966e9f4ab0da1` |
 | Semantic Search Core | `com.samsung.android.ssco` | `1.0.00.1` | `100001000` | 54 KB | `1f6c227721706779bc8ff1ef61c96fdf477ed29d0e03562d6bd954c7827b4c2c` |
-| Photo Editor | `com.sec.android.mimage.photoretouching` | `3.9.10.15` | `391015100` | 67 MB | `8ef8a3bb89f91fea4fe161cf08daa982d6ca5ff4ff803fe5b19d0df39c6e023a` |
-| Offline Language Model | `com.samsung.android.offline.languagemodel` | `4.0.01.19` | `400119000` | 3.13 GB | `56efb95e93b31201447e0348c323e7138962e2e673ada282d4311e4668f889b2` |
+| Photo Editor (A36) | `com.sec.android.mimage.photoretouching` | `3.9.10.15` | `391015100` | 67 MB | `8ef8a3bb89f91fea4fe161cf08daa982d6ca5ff4ff803fe5b19d0df39c6e023a` |
+| Offline Language Model *(optional)* | `com.samsung.android.offline.languagemodel` | `4.0.01.19` | `400119000` | 3.13 GB | `56efb95e93b31201447e0348c323e7138962e2e673ada282d4311e4668f889b2` |
+| Creative Studio *(optional)* | `com.samsung.android.app.sketchbook` | `1.3.79.6` | `137906300` | 90 MB | `bbb27d6ea6655fce5849e514b3693f4024eca3dba39004ad79c9e01802ed11b1` |
+| Samsung Vision Model *(optional, for Weather wallpaper)* | `com.samsung.android.vision.model` | `3.0.02.12` | `300212310` | 1.50 GB | `50fe4ebd0f90dd32ad788206678462dea130eb6b738b6409ec1c36dc97f11ee5` |
 
-`SM-M366B` (`M366BXXU8CZJ5`) also uses **LiveEffectService** (`com.samsung.android.liveeffectservice`, `9.0.00.4`, `900004000`, 52 MB, `85f6370ea224213a68e8da2146e6624656139881eda93753030bc873df59c5e9`). Offline Language Model is optional. Whether Interpreter text translation works without it has not been tested.
+`SM-M366B` (`M366BXXU8CZJ5`) also uses **LiveEffectService** (`com.samsung.android.liveeffectservice`, `9.0.00.4`, `900004000`, 52 MB, `85f6370ea224213a68e8da2146e6624656139881eda93753030bc873df59c5e9`), **Always On Display** (`com.samsung.android.app.aodservice`, `8.9.68.10`, `896810000`, 41 MB, `944328d4aeef3fd29af2dc471fd1ea74fb93c3bc8c6a98aa5c8e7df4b11803b0`), and **Photo Editor** `3.9.09.16` (`390916100`, 67 MB, `0fcf05f0f79c1cea1ca5871d6b22a0b3966c458529e22b37584153f026c39486`). Offline Language Model, Creative Studio and Samsung Vision Model are optional. Whether Interpreter text translation works without Offline Language Model has not been tested.
 
-All 8 are signed with the Samsung certificate whose SHA-256 is
+All of these are signed with the Samsung certificate whose SHA-256 is
 `34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42`.
 
 </details>
@@ -146,6 +148,8 @@ Set **Umount modules = off** for these 8 apps, or they crash because they cannot
 - `com.samsung.android.smartsuggestions`
 - `com.sec.android.mimage.photoretouching`
 - `com.samsung.android.visual.cloudcore`
+
+On `SM-M366B` (`M366BXXU8CZJ5`), also turn **Umount modules = off** for `com.samsung.android.liveeffectservice` and `com.samsung.android.app.aodservice`. The module screen lists the exact packages for your phone.
 
 Or turn off **Umount modules by default** in KernelSU's settings, which covers all apps without their own profile. Every app, including banking apps, can then see the modules.
 
@@ -225,7 +229,7 @@ Details and causes are in [`docs/known-issues.md`](docs/known-issues.md). Test r
 
 - **Own library:** the blur, Call Screening, Interpreter and Photo Assist fixes are our own code, in [`native/a36blur`](native/a36blur/README.md). No library from another Galaxy phone is used.
 - **Feature flags:** the module changes 39 keys (40 on `M366BXXU8CZJ5`) in a copy of the phone's own `floating_feature.xml` while flashing. It stops if the result is not valid.
-- **DeX button:** a small app of our own, in [`native/dexbutton`](native/dexbutton). It opens the screen list and touchpad that are already on the phone.
+- **DeX button & Notification Highlights RRO:** our own small apps, in [`native/dexbutton`](native/dexbutton) (opens the screen list and touchpad already on the phone) and [`native/noti_highlights_overlay`](native/noti_highlights_overlay) (enables Notification Highlights in `system_server`).
 - **Samsung apps:** they are used unchanged. 10 small XML files are generated from public Android formats; see [`docs/xml-generator.md`](docs/xml-generator.md).
 - **AI models:** the phone's own models are used.
 

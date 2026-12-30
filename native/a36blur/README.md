@@ -14,7 +14,9 @@ The firmware only takes this path when `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D
 is `TRUE`; otherwise the quick panel uses a captured still image (`SUPPORT_CAPTURED_BLUR`). The test
 module adds the flag to FlagshipLite's `floating_feature.xml` (`flag.sh`) and takes it out when removed.
 
-Left out: shaped (path) blur, which is skipped, blur clamp, layer colour curve and the magnifier.
+Left out: blur clamp, layer colour curve and the magnifier. Shaped (path) blur for the lock screen clock is drawn by our library.
+Blur, tint and clock glow layers are placed inside a transparent `z = -1` container under each window so they sit above `SurfaceView` layers (`z = -2`, fixing live blur in Samsung Camera and Samsung Internet) while staying behind the window's own UI (`z = 0`).
+In the launcher, full-screen backgrounds use `debug.a36blur.home_scale` (default `25`), while widgets and cards use `debug.a36blur.home_card_scale` (default `50`).
 The file also carries LLVM's open-source compiler-rt builtins (Apache-2.0 with LLVM exception), like
 the original. Checked against the A366EXXUCDZIF files: only x87 helpers, `__enable_execute_stack`
 and `__gcc_personality_v0` are left out, and none of the libraries that name the file import from it.
