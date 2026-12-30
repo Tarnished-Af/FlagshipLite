@@ -1,6 +1,6 @@
 # Tested Device & Environment
 
-Module version 2.2.0, 28 December 2026. Universal build supporting `A366EXXUCDZIF` (`SM-A366E`), `A366BXXUCDZIF` and `A366BXXSDDZK4` (`SM-A366B`), and `M366BXXU8CZJ5` (`SM-M366B`). What was checked in each build is in [`phone-tests.md`](phone-tests.md).
+Module version 2.2.1, 30 December 2026. Universal build supporting `A366EXXUCDZIF` (`SM-A366E`), `A366BXXUCDZIF` and `A366BXXSDDZK4` (`SM-A366B`), and `M366BXXU8CZJ5` (`SM-M366B`). What was checked in each build is in [`phone-tests.md`](phone-tests.md).
 
 | Component | Tested Configuration |
 | --- | --- |

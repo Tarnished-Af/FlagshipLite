@@ -68,6 +68,7 @@ Version 2.0.0 no longer uses any of these Galaxy S25 Ultra libraries.
 - **2.1.0:** same code as 2.1.0-dev3; only the version number differs.
 - **2.1.0 after a normal restart without root:** the DeX button and the screen list still work, but the touchpad does not open.
 - **2.2.0-dev2 / 2.2.0-dev3 (2026-12-28, `SM-A366E` `A366EXXUCDZIF`):** universal module auto-detected `A366EXXUCDZIF`, multi-firmware blur library worked, Photo Editor Face effects crash fixed, direct APKMirror links worked, Software updates toggle worked, and **Uninstall FlagshipLite** cleanly disabled Smart Suggestions, re-enabled updates, uninstalled `OfflineLanguageModel` and `DeX button`, and queued removal. (When Photo Editor was already on stock `3.9.09.8`, `2.2.0-dev2` reported `could not be reverted`; fixed in `2.2.0-dev3` via `pm path` check.)
+- **2.2.1-dev1–2.2.1-dev5 (2026-12-30, `SM-A366E` `A366EXXUCDZIF`):** Call Brief and Notification Highlights (RRO overlay + `LLM_VERSION=6.70`) worked; Creative Studio (`1.3.79.6`) installed and worked; Weather wallpaper (Photo ambient) worked with Samsung Vision Model (`3.0.02.12`); Live blur in Samsung Camera and Samsung Internet worked via the `z=-1` wrap layer, and widget/card blur at `home_card_scale=50` looked right with PIN keypad even colors intact.
 - **2.0.0-dev:** flash over 1.11.2, and turning Animations, Live blur and Now Brief off, passed.
 
 ## Summary

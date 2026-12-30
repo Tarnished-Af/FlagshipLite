@@ -45,26 +45,40 @@ class TintTest {
     static void near(float a, float b, String what) { check(Math.abs(a - b) < 0.005f, what + ": " + a + " instead of " + b); }
     static void draw(long window, SemBlurRegionData... r) {
         SurfaceControl.nativeSetBlurRegionsEx(1, window, r);
+        long w = wrap(window);
         for (Layer l : layers.values()) {
-            if (l.parent != window || l.alpha == 0) continue;
-            check(r.length > 0 || (l.color[0] < 0 && l.z != -1000), "nothing left on screen without blur");  // empty frames may stay
-            check(l.z != -1000 || l.color[0] < 0, "the blur layer has no fill");
+            if (l.parent == window) {
+                check(l.z == -1 && l.color[0] < 0, "only the transparent z=-1 wrap sits directly under the window");
+                continue;
+            }
+            if (w == 0 || l.parent != w || l.alpha == 0) continue;
+            check(r.length > 0 || (l.color[0] < 0 && l.z != 0), "nothing left on screen without blur");  // empty frames may stay
+            check(l.z != 0 || l.color[0] < 0, "the blur layer has no fill");
             check(l.color[0] < 0 || l.alpha <= 0.9f, "no layer hides the screen");
         }
     }
 
     static void sleep(int ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { throw new AssertionError(e); } }
-    static long blur(long window) {
+    static long wrap(long window) {
         for (java.util.Map.Entry<Long, Layer> e : layers.entrySet())
-            if (e.getValue().parent == window && e.getValue().z == -1000) return e.getKey();
+            if (e.getValue().parent == window && e.getValue().z == -1) return e.getKey();
+        return 0;
+    }
+    static long blur(long window) {
+        long w = wrap(window);
+        if (w == 0) return 0;
+        for (java.util.Map.Entry<Long, Layer> e : layers.entrySet())
+            if (e.getValue().parent == w && e.getValue().z == 0) return e.getKey();
         return 0;
     }
     /** Visible tints of a window, lowest first. */
     static List<Layer> tints(long window) {
         List<Layer> l = new ArrayList<>();
-        for (Layer x : layers.values()) if (x.parent == window && x.z != -1000 && x.z != -1 && x.alpha > 0 && x.color[0] >= 0) l.add(x);
+        long w = wrap(window);
+        if (w == 0) return l;
+        for (Layer x : layers.values()) if (x.parent == w && x.z > 0 && x.z < 100 && x.alpha > 0 && x.color[0] >= 0) l.add(x);
         l.sort((a, b) -> a.z - b.z);
-        for (int i = 0; i < l.size(); i++) check(l.get(i).z > -1000 && l.get(i).z < 0, "tint between blur and window");
+        for (int i = 0; i < l.size(); i++) check(l.get(i).z > 0 && l.get(i).z < 100, "tint between blur and glow");
         return l;
     }
 
@@ -142,15 +156,17 @@ class TintTest {
         for (int i = 0; i < 40; i++) draw(2000 + i, panel(1), card(1, 0));
         int kept = 0;
         for (Layer x : layers.values()) if (x.parent != 0) kept++;
-        check(kept == 16 * 3, "old windows let go of their layers: " + kept);
+        check(kept == 16 * 4, "old windows let go of their layers: " + kept);
         check(SurfaceControl.released() == layers.size() - kept, "removed layers are freed");
         System.out.println("tint ok");
     }
 
     /** The tint inside a layer that shows only a part of it. */
     static Layer[] cut(long window) {
+        long w = wrap(window);
+        if (w == 0) return null;
         for (java.util.Map.Entry<Long, Layer> e : layers.entrySet())
-            if (e.getValue().parent == window && e.getValue().z != -1000 && e.getValue().color[0] < 0)
+            if (e.getValue().parent == w && e.getValue().z > 0 && e.getValue().z < 100 && e.getValue().color[0] < 0)
                 for (Layer l : layers.values()) if (l.parent == e.getKey() && l.alpha > 0) return new Layer[] {e.getValue(), l};
         return null;
     }
@@ -162,7 +178,7 @@ class TintTest {
             draw(300, order == 0 ? behind : front, order == 0 ? front : behind);
             check(tints(300).size() == 1 && tints(300).get(0).crop.top == 338, "the front card has its tint");
             Layer[] c = cut(300);
-            check(c != null && c[0].z < -1 && c[0].crop.top == 541 && c[0].crop.bottom == 555 && c[0].crop.left == 77, "the one behind shows only below it");
+            check(c != null && c[0].z > 0 && c[0].z < 100 && c[0].crop.top == 541 && c[0].crop.bottom == 555 && c[0].crop.left == 77, "the one behind shows only below it");
             check(c[1].crop.top == 352 && c[1].crop.bottom == 555 && c[1].corner == 1357, "and keeps its corners");
             near(c[1].alpha, 0.5f * 0.3143f, "and its strength");
         }
@@ -184,7 +200,7 @@ class TintTest {
         near(tints(100).get(0).alpha, 0.55f * 0.4125f, "app drawer tint");
         check(SurfaceControl.lastRadius(blur(100)) == 62, "app drawer blur");
         draw(100, new Region(44, 1, 130, 315, 820, 1587, 5, 20, 250, 185, -8));
-        check(tints(100).isEmpty() && SurfaceControl.lastRadius(blur(100)) == 11, "home edit has a light blur and no tint");
+        check(tints(100).isEmpty() && SurfaceControl.lastRadius(blur(100)) == 22, "home cards/widgets use HOME_CARD_SCALE and no tint");
         System.out.println("home ok");
     }
 

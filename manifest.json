@@ -33,6 +33,14 @@
     "com.samsung.android.offline.languagemodel": {
       "apkmirror_filename": "com.samsung.android.offline.languagemodel_4.0.01.19-400119000_minAPI34(arm64-v8a,armeabi-v7a)(nodpi)_apkmirror.com.apk",
       "variant": "minAPI34 (arm64-v8a,armeabi-v7a) (nodpi)"
+    },
+    "com.samsung.android.app.sketchbook": {
+      "apkmirror_filename": "com.samsung.android.app.sketchbook_1.3.79.6-137906300_minAPI34(arm64-v8a,armeabi-v7a)(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI34 (arm64-v8a,armeabi-v7a) (nodpi)"
+    },
+    "com.samsung.android.vision.model": {
+      "apkmirror_filename": "com.samsung.android.vision.model_3.0.02.12-300212310_minAPI33(nodpi)_apkmirror.com.apk",
+      "variant": "minAPI33 (nodpi)"
     }
   },
   "apks": [
@@ -227,6 +235,48 @@
       "module_path": "assets/apks/OfflineLanguageModel_4.0.01.19.apk",
       "optional": true,
       "output_name": "OfflineLanguageModel_4.0.01.19.apk"
+    },
+    {
+      "path": "system/app/SketchBook/SketchBook.apk",
+      "feature": "creative_studio",
+      "package": "com.samsung.android.app.sketchbook",
+      "versionName": "1.3.79.6",
+      "versionCode": 137906300,
+      "size": 89677417,
+      "sha256": "bbb27d6ea6655fce5849e514b3693f4024eca3dba39004ad79c9e01802ed11b1",
+      "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
+      "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-creative-studio/samsung-creative-studio-1-3-79-6-release/samsung-creative-studio-1-3-79-6-android-apk-download/",
+      "note": "Full APKMirror release 1.3.79.6 supplied separately by the user.",
+      "apksigner_verified": true,
+      "apksigner_schemes": [
+        "v2",
+        "v3"
+      ],
+      "module_path": "assets/apks/CreativeStudio_1.3.79.6.apk",
+      "optional": true,
+      "output_name": "CreativeStudio_1.3.79.6.apk"
+    },
+    {
+      "path": "system/priv-app/VisionModel_stub/VisionModel_stub.apk",
+      "feature": "weather_wallpaper",
+      "package": "com.samsung.android.vision.model",
+      "versionName": "3.0.02.12",
+      "versionCode": 300212310,
+      "size": 1504896738,
+      "sha256": "50fe4ebd0f90dd32ad788206678462dea130eb6b738b6409ec1c36dc97f11ee5",
+      "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
+      "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-vision-model/samsung-vision-model-3-0-02-12-release/samsung-vision-model-3-0-02-12-2-android-apk-download/",
+      "note": "Full APKMirror release 3.0.02.12 supplied separately by the user.",
+      "apksigner_verified": true,
+      "apksigner_schemes": [
+        "v2",
+        "v3"
+      ],
+      "module_path": "assets/apks/VisionModel_3.0.02.12.apk",
+      "optional": true,
+      "output_name": "VisionModel_3.0.02.12.apk"
     }
   ],
   "mediasearch_libs": [
@@ -449,8 +499,8 @@
       "path": "system/lib64/libcompiler_rt.so",
       "feature": "live_blur",
       "file": "native/prebuilt/libcompiler_rt.so",
-      "size": 111640,
-      "sha256": "4f223793890987c430fe3d96d76b5500c4bd8805b21dd344c5e2b2a47f222e92",
+      "size": 111992,
+      "sha256": "8304a738492002a25dbd8a2c58869459ffe65c57a3ad1fe899453f41415f6c6f",
       "source": "native/a36blur (our own code and LLVM compiler-rt builtins)"
     },
     {
@@ -464,6 +514,22 @@
       "size": 16987,
       "sha256": "eebeaa87888b3ef425a5c6a195754d8e18e6853c7d47121a440540a9afb74d3a",
       "source": "native/dexbutton (our own code)"
+    },
+    {
+      "path": "system/product/overlay/A36NotiHighlightsOverlay.apk",
+      "feature": "offline_llm",
+      "file": "native/prebuilt/A36NotiHighlightsOverlay.apk",
+      "size": 8528,
+      "sha256": "4aa79c3b9a18a3b6dc237d96da2a16f98635675a9ffc32f42fbe894ec523de43",
+      "source": "native/noti_highlights_overlay (our own RRO XML)"
+    },
+    {
+      "path": "system/etc/sysconfig/allowed-system-preload-a36notihighlights.xml",
+      "feature": "offline_llm",
+      "file": "native/prebuilt/allowed-system-preload-a36notihighlights.xml",
+      "size": 138,
+      "sha256": "00376f82afbd9ba0c0fb99f8462aea29c4a60f2a660637ff879c870419e8b321",
+      "source": "native/noti_highlights_overlay (our own sysconfig XML)"
     }
   ]
 }

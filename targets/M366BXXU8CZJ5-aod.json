@@ -4,6 +4,16 @@
   "name": "FlagshipLite M36",
   "zip_prefix": "FlagshipLite-M36",
   "description": "Flagship features for the M366B (AOD test build), each with its own on/off switch.",
+  "apks": {
+    "com.sec.android.mimage.photoretouching": {
+      "versionName": "3.9.09.16",
+      "versionCode": 390916100,
+      "size": 67202581,
+      "sha256": "0fcf05f0f79c1cea1ca5871d6b22a0b3966c458529e22b37584153f026c39486",
+      "module_path": "assets/apks/PhotoEditor_3.9.09.16.apk",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-photo-editor/samsung-photo-editor-3-9-09-16-release/"
+    }
+  },
   "extra_apks": [
     {
       "path": "system/priv-app/LiveEffectService/LiveEffectService.apk",
@@ -29,6 +39,7 @@
       "sha256": "944328d4aeef3fd29af2dc471fd1ea74fb93c3bc8c6a98aa5c8e7df4b11803b0",
       "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
       "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/always-on-display/samsung-always-on-display-8-9-68-10-release/samsung-always-on-display-8-9-68-10-android-apk-download/",
       "note": "Replaces stock ClockPack_v80 via OverlayFS whiteout to enable Always On Display on M366BXXU8CZJ5 (matches SystemUI LsData SDK 8.5.10)."
     }
   ],

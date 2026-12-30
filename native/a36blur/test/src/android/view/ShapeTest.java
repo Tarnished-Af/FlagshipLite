@@ -77,7 +77,9 @@ class ShapeTest {
         return r;
     }
     static TintTest.Layer glowLayer(long window) {
-        for (TintTest.Layer l : TintTest.layers.values()) if (l.parent == window && l.z == -1) return l;
+        long w = TintTest.wrap(window);
+        if (w == 0) return null;
+        for (TintTest.Layer l : TintTest.layers.values()) if (l.parent == w && l.z == 101) return l;
         return null;
     }
     /** Brighter and richer, with the same hue; the numbers are the ones measured on the phone. */
@@ -134,7 +136,7 @@ class ShapeTest {
         }
         System.out.printf("glow: %d steps from %.2f to %.2f%n", steps.size(), steps.first(), steps.last());
         TintTest.check(steps.size() > 8 && steps.first() < 0.15f && steps.last() == 0.5f, "new colors fade in smoothly");
-        TintTest.check(old.z == -2 && old.alpha == 0 && old.x == l.x && old.y == l.y, "the old colors go away after that");
+        TintTest.check(old.z == 100 && old.alpha == 0 && old.x == l.x && old.y == l.y, "the old colors go away after that");
         TintTest.check(SurfaceControl.applied > applied && like(l.buffer.pixel(digit, 100), WindowManagerGlobal.OTHER), "the clock follows a live wallpaper by itself");
         applied = SurfaceControl.applied;
         TintTest.sleep(1200);

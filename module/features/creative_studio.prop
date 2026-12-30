@@ -1,0 +1,6 @@
+order=55
+title=Creative Studio
+description=Samsung Creative Studio for AI drawing, stickers and wallpapers.
+risk=low
+recommends=galaxy_ai_core
+note=Installs from your Download folder (APKMirror). Turning this off uninstalls it.

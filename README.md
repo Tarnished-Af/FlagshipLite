@@ -6,7 +6,7 @@
 
 A universal KernelSU module that brings Galaxy S features to DFRoot-rooted Samsung Galaxy devices (currently Galaxy A36 5G and Galaxy M36 5G): live blur, wireless Samsung DeX, Galaxy AI, Call Screening, Now Brief and smoother animations. Every feature has its own switch.
 
-**Version 2.2.0** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
+**Version 2.2.1** · by **Tarnished-Af** · [Download](https://github.com/Tarnished-Af/FlagshipLite-A36/releases) · [Install](#install) · [Known issues](#known-issues)
 
 > [!WARNING]
 > - **Supported firmwares (auto-detected at flash time):** `A366EXXUCDZIF` (`SM-A366E`), `A366BXXUCDZIF` and `A366BXXSDDZK4` (`SM-A366B`), and `M366BXXU8CZJ5` (`SM-M366B`). The blur code is made for these exact builds and does nothing on any other firmware.
@@ -43,13 +43,15 @@ Tested on the maintainer's phone with Hybrid Mount 6.3.0:
 
 | Feature | What you get |
 | --- | --- |
-| **Live blur** | Real-time blur in the notification shade, quick panel, PIN pad, app drawer, Recents and home screen edit |
+| **Live blur** | Real-time blur in the notification shade, quick panel, PIN pad, app drawer, Recents, home screen widgets/edit, Camera and Samsung Internet |
 | **Samsung DeX** | A computer-like desktop on a wireless screen, with the phone as touchpad. Tested on a Redmi Fire TV and a Windows laptop. [How to use it](#samsung-dex) |
 | **Glass clock** | The lock screen clock blurs and tints what is behind it, also over a live wallpaper |
 | **Call Screening** | The caller hears the greeting on mobile and Wi-Fi calls |
 | **Photo Assist** | Generative edit, object eraser and AI selection, with the "edited with AI" record kept in the photo |
+| **Creative Studio** | AI drawing, stickers and wallpapers (optional APKMirror download) |
+| **Weather wallpaper** | Photo ambient wallpaper with live weather effects (optional Samsung Vision Model download) |
 | **Interpreter** | Text and live audio translation |
-| **Now Brief** | Now Brief, Now Nudge and the newer Smart Suggestions |
+| **Now Brief** | Now Brief, Now Nudge, Call Brief, Notification Highlights and the newer Smart Suggestions |
 | **Gallery search** | Find photos by describing them |
 | **Launcher animations** | The HighEnd animation set |
 | **Always On Display** | Full-screen wallpaper with the clock transition |
@@ -222,7 +224,7 @@ Details and causes are in [`docs/known-issues.md`](docs/known-issues.md). Test r
 ## How it works
 
 - **Own library:** the blur, Call Screening, Interpreter and Photo Assist fixes are our own code, in [`native/a36blur`](native/a36blur/README.md). No library from another Galaxy phone is used.
-- **Feature flags:** the module changes 37 keys in a copy of the phone's own `floating_feature.xml` while flashing. It stops if the result is not valid.
+- **Feature flags:** the module changes 39 keys (40 on `M366BXXU8CZJ5`) in a copy of the phone's own `floating_feature.xml` while flashing. It stops if the result is not valid.
 - **DeX button:** a small app of our own, in [`native/dexbutton`](native/dexbutton). It opens the screen list and touchpad that are already on the phone.
 - **Samsung apps:** they are used unchanged. 10 small XML files are generated from public Android formats; see [`docs/xml-generator.md`](docs/xml-generator.md).
 - **AI models:** the phone's own models are used.

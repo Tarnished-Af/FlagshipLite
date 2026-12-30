@@ -2,9 +2,16 @@
   "firmware": "M366BXXU8CZJ5",
   "model": "SM-M366B",
   "description": "Flagship features for SM-M366B (M366BXXU8CZJ5), each with its own on/off switch.",
-  "omit_features": [
-    "aod_wallpaper"
-  ],
+  "apks": {
+    "com.sec.android.mimage.photoretouching": {
+      "versionName": "3.9.09.16",
+      "versionCode": 390916100,
+      "size": 67202581,
+      "sha256": "0fcf05f0f79c1cea1ca5871d6b22a0b3966c458529e22b37584153f026c39486",
+      "module_path": "assets/apks/PhotoEditor_3.9.09.16.apk",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-photo-editor/samsung-photo-editor-3-9-09-16-release/"
+    }
+  },
   "extra_apks": [
     {
       "path": "system/priv-app/LiveEffectService/LiveEffectService.apk",
@@ -19,6 +26,20 @@
       "source": "APKMirror",
       "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/liveeffectservice/live-effect-service-9-0-00-4-release/live-effect-service-9-0-00-4-android-apk-download/",
       "note": "Absent from stock M366BXXU8CZJ5; needed for Gallery Live effect (3DPHOTO)."
+    },
+    {
+      "path": "system/priv-app/AODService_v80/AODService_v80.apk",
+      "module_path": "system/priv-app/AODService_v80/AODService_v80.apk",
+      "feature": "aod_wallpaper",
+      "package": "com.samsung.android.app.aodservice",
+      "versionName": "8.9.68.10",
+      "versionCode": 896810000,
+      "size": 40780316,
+      "sha256": "944328d4aeef3fd29af2dc471fd1ea74fb93c3bc8c6a98aa5c8e7df4b11803b0",
+      "signing_cert_sha256": "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42",
+      "source": "APKMirror",
+      "apkmirror_url": "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/always-on-display/samsung-always-on-display-8-9-68-10-release/samsung-always-on-display-8-9-68-10-android-apk-download/",
+      "note": "Replaces stock ClockPack_v80 via OverlayFS whiteout to enable Always On Display on M366BXXU8CZJ5 (matches SystemUI LsData SDK 8.5.10)."
     }
   ],
   "extra_generated_xmls": [
@@ -38,10 +59,66 @@
         "com.samsung.android.permission.SEM_MEDIA_CONTENTS",
         "android.permission.WAKE_LOCK"
       ]
+    },
+    {
+      "path": "system/etc/permissions/com.samsung.feature.aodservice_v10.xml",
+      "feature": "aod_wallpaper",
+      "generator": "feature_xml",
+      "apk_package": "com.samsung.android.app.aodservice",
+      "features": [
+        "com.samsung.feature.aodservice_v10"
+      ]
+    },
+    {
+      "path": "system/etc/permissions/privapp-permissions-com.samsung.android.app.aodservice.xml",
+      "feature": "aod_wallpaper",
+      "generator": "permission_list",
+      "list": "privapp-permissions",
+      "apk_package": "com.samsung.android.app.aodservice",
+      "permissions": [
+        "android.permission.MEDIA_CONTENT_CONTROL",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.SET_PROCESS_LIMIT",
+        "android.permission.UPDATE_DEVICE_STATS",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "com.samsung.android.permission.BIND_COVER_SERVICE",
+        "com.samsung.android.permission.CHANGE_DISPLAY_COLOR",
+        "com.samsung.permission.HQM_NOTIFICATION_PERMISSION",
+        "com.samsung.permission.READ_KNOX_NOTIFICATION",
+        "android.permission.READ_SEARCH_INDEXABLES",
+        "android.permission.SUBSTITUTE_SHARE_TARGET_APP_NAME_AND_ICON",
+        "com.samsung.systemui.permission.KEYGUARD_IMAGE",
+        "com.sec.android.diagmonagent.permission.DIAGMON",
+        "com.sec.android.diagmonagent.permission.PROVIDER",
+        "android.permission.BIND_APPWIDGET",
+        "android.permission.SET_WALLPAPER_COMPONENT",
+        "android.permission.MODIFY_THEME",
+        "android.permission.INTERACT_ACROSS_USERS",
+        "android.permission.INTERACT_ACROSS_USERS_FULL",
+        "android.permission.MANAGE_USERS",
+        "android.permission.INSTALL_PACKAGES"
+      ]
+    },
+    {
+      "path": "system/etc/sysconfig/preinstalled-packages-com.samsung.android.app.aodservice.xml",
+      "feature": "aod_wallpaper",
+      "generator": "preinstalled_packages_template",
+      "apk_package": "com.samsung.android.app.aodservice"
     }
   ],
+  "whiteouts": [
+    [
+      "system/priv-app/ClockPack_v80",
+      "aod_wallpaper"
+    ],
+    [
+      "system/etc/permissions/com.samsung.feature.clockpack_v10.xml",
+      "aod_wallpaper"
+    ]
+  ],
   "feature_umount": {
-    "camera_gallery": "com.samsung.android.liveeffectservice"
+    "camera_gallery": "com.samsung.android.liveeffectservice",
+    "aod_wallpaper": "com.samsung.android.app.aodservice"
   },
   "stock_flags": {
     "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM": [
@@ -52,5 +129,15 @@
       "set",
       "TRUE"
     ]
-  }
+  },
+  "extra_flags": [
+    [
+      "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_CLOCKPACK_ITEM",
+      "aod_wallpaper",
+      "remove",
+      "",
+      "set",
+      "clockpackversion=7"
+    ]
+  ]
 }

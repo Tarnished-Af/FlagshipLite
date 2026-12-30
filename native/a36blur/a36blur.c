@@ -156,17 +156,19 @@ static void read_floats(JNIEnv *env, jobject region, jmethodID getter, const jfi
 #define KEYS_COLOR 1.25f     /* how much of the wallpaper's color that light has, against white */
 #define CARDS 60             /* percent of what the curve asks for; looked most natural on the phone */
 #define HOME_SCALE 25        /* the same for the launcher, chosen on the phone */
+#define HOME_CARD_SCALE 50   /* launcher widgets and cards */
 #define HOME_TINT 55
 #define HOME_CARDS 0
 #define WIDE_SIDE 600
-#define BLUR_LAYER (-1000)   /* the tints follow it, up to the window at 0 */
+#define WRAP_LAYER (-1)      /* above SurfaceView (-2), below the window (0) */
+#define BLUR_LAYER 0         /* inside wrap; tints and glow follow above it */
 #define FX_SURFACE_EFFECT 0x00020000
 #define NO_COLOR_FILL 0x00004000  /* without it a new layer is solid black */
 #define FORMAT_TRANSLUCENT (-3)
 #define FX_SURFACE_BUFFER 0x00040000
 #define FORMAT_RGBA 1
-#define GLOW_LAYER (-1)
-#define OLD_GLOW_LAYER (-2)
+#define OLD_GLOW_LAYER 100
+#define GLOW_LAYER 101
 #define GLOW 38              /* percent of light added to the clock digits; measured on the stock preview */
 #define GLOW_COLOR 1.55f     /* how far that light leans to the color of the wallpaper */
 #define CLOCK_LIFT 0.487f    /* added to the brightness of the wallpaper under the clock */
@@ -185,6 +187,7 @@ static struct window {
     unsigned last_used;
     int shown;               /* tints in use */
     int blur_on_window;
+    jlong wrap;
     jlong blur;
     jlong tint[MAX_TINTS];
     int cut;                 /* cut tints in use */
@@ -541,6 +544,7 @@ static struct window *find_window(JNIEnv *env, jclass sc_class, jlong tx, int la
         w->layer_id = layer_id;
         let_go(env, sc_class, tx, &w->glow);
         let_go(env, sc_class, tx, &w->old_glow);
+        let_go(env, sc_class, tx, &w->wrap);
         w->fade = 0;
         w->glow_key = 0;
         w->glow_alpha = 0.0f;
@@ -911,7 +915,10 @@ static int draw_behind(JNIEnv *env, jclass sc_class, jlong tx, jlong sc, struct 
     if (w) {
         int before = w->shown, cut_before = w->cut;
         w->shown = w->cut = 0;
-        if (behind && have_layer(env, sc_class, tx, sc, &w->blur, BLUR_LAYER, FORMAT_TRANSLUCENT, FX_SURFACE_EFFECT | NO_COLOR_FILL)) {
+        int had_wrap = w->wrap != 0;
+        if (behind && have_layer(env, sc_class, tx, sc, &w->wrap, WRAP_LAYER, FORMAT_TRANSLUCENT, FX_SURFACE_EFFECT | NO_COLOR_FILL) &&
+            have_layer(env, sc_class, tx, w->wrap, &w->blur, BLUR_LAYER, FORMAT_TRANSLUCENT, FX_SURFACE_EFFECT | NO_COLOR_FILL)) {
+            if (!had_wrap) set_color(env, sc_class, tx, w->wrap, (const float[]){ -1.0f, -1.0f, -1.0f });
             if (keypad && !logged_keys) { logged_keys = 1; LOGI("PIN pad: %d regions", whole); }
             int stacks = setting("debug.a36blur.stack", 1);
             for (int i = 0; i < whole; i++) {
@@ -930,10 +937,10 @@ static int draw_behind(JNIEnv *env, jclass sc_class, jlong tx, jlong sc, struct 
                     t.alpha *= cards;
                     if (stacks && !keypad) top = visible_top(r, whole, i);
                 }
-                show_tint(env, sc_class, tx, sc, w, &r[i], top, t);
+                show_tint(env, sc_class, tx, w->wrap, w, &r[i], top, t);
             }
             apply(tx, w->blur, r, count);
-            show_glow(env, sc_class, tx, sc, w, shape);
+            show_glow(env, sc_class, tx, w->wrap, w, shape);
             set_color(env, sc_class, tx, w->blur, (const float[]){ -1.0f, -1.0f, -1.0f });  /* no fill */
             set_alpha(env, sc_class, tx, w->blur, count > 0 ? 1.0f : 0.0f);
             if (w->blur_on_window) apply(tx, sc, NULL, 0);
@@ -946,6 +953,7 @@ static int draw_behind(JNIEnv *env, jclass sc_class, jlong tx, jlong sc, struct 
                 set_alpha(env, sc_class, tx, w->blur, 0.0f);
             }
             if (w->glow) set_alpha(env, sc_class, tx, w->glow, 0.0f);
+            if (w->old_glow) set_alpha(env, sc_class, tx, w->old_glow, 0.0f);
             w->glow_alpha = 0.0f;
             drop_mask(env, w);
             w->blur_on_window = 1;
@@ -1399,14 +1407,17 @@ static void set_regions(JNIEnv *env, jclass clazz, jlong tx, jlong sc, jobjectAr
         free(shape);
     }
 
-    int scale = is_launcher() ? setting("debug.a36blur.home_scale", HOME_SCALE) : setting("debug.a36blur.scale", 100);
+    int launcher = is_launcher();
+    int scale = launcher ? setting("debug.a36blur.home_scale", HOME_SCALE) : setting("debug.a36blur.scale", 100);
+    int card_scale = launcher ? setting("debug.a36blur.home_card_scale", HOME_CARD_SCALE) : scale;
     int max = setting("debug.a36blur.max", 0);
     int plain = setting("debug.a36blur.plain", 0);
     for (int i = 0; i < used; i++) {
         if (i < whole) report(&r[i], i, whole);
         /* The app drawer asks for 3, which would make its tint opaque. */
         r[i].alpha = clamp(r[i].alpha, 0.0f, 1.0f);
-        if (scale >= 0 && scale <= 400) r[i].radius = r[i].radius * (uint32_t)scale / 100;
+        int s = launcher && !is_background(&r[i]) ? card_scale : scale;
+        if (s >= 0 && s <= 400) r[i].radius = r[i].radius * (uint32_t)s / 100;
         if (max > 0 && r[i].radius > (uint32_t)max) r[i].radius = (uint32_t)max;
         if (plain) {
             r[i].curve[0] = r[i].curve[1] = r[i].curve[4] = r[i].curve[5] = 0.0f;

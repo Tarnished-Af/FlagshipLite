@@ -7,14 +7,16 @@
 | Name | Files | Flags |
 | --- | --- | --- |
 | `animations` | none | launcher animation type |
-| `aod_wallpaper` | none | the 3 AOD flags |
+| `aod_wallpaper` | none (on `M366BXXU8CZJ5`: `AODService_v80` + 3 XMLs, whiteouts `ClockPack_v80`) | the 3 AOD flags (plus `CLOCKPACK_ITEM` on M36) |
+| `weather_wallpaper` | `VisionModel` (optional, installed to `/data`) | time/weather wallpaper, `GENWEATHER` lockscreen style |
 | `live_blur` | our `libcompiler_rt.so`, `system.prop` | 3D surface transition, Relumino, wide color |
 | `galaxy_ai_core` | `SamsungAiCore` and its 2 XMLs | AI version, native AI switch |
 | `photo_assist` | `PhotoEditor` (installed to `/data`) | none |
+| `creative_studio` | `CreativeStudio` (optional, installed to `/data`) | none |
 | `now_brief` | `SamsungSmartSuggestions` | Now Brief, Now Nudge, personalized data |
 | `nl_search` | `MediaSearch` with 4 libraries and 3 XMLs, `SemanticSearchCore` | the 2 search flags |
 | `interpreter` | `BixbyInterpreter` and its 3 XMLs | interpreter |
-| `offline_llm` | none (the model is a separate APK) | the 3 language model flags |
+| `offline_llm` | our `A36NotiHighlightsOverlay` RRO + sysconfig XML (the 3.13 GB model is a separate `/data` APK) | the 3 language model flags (also unlocks Call Brief and Notification Highlights) |
 | `camera_share` | `HWResourceShare` and its 2 XMLs | none |
 | `camera_gallery` | none | 13 camera, Gallery and media flags |
 | `dex` | our `DexButton` app (installed to `/data`) | DeX mode |
@@ -31,7 +33,7 @@ No feature is known to strictly require another. `recommends=` in a feature file
 1. The zip carries all files under `payload/`. Nothing there is mounted.
 2. `bin/a36ff apply` builds a new `system/` folder from hard links to the enabled files, writes `floating_feature.xml` and `system.prop`, sets owner and SELinux labels, and swaps the folder in. Any failure before the swap leaves the module as it was.
 3. The old folder may still be mounted, so it is moved to `.old/` and deleted only after a full reboot.
-4. The flag file is always built from a stock copy made at flash time, with all 37 known keys set to either the feature value or the stock value. Stock values are those of `A366EXXUCDZIF`.
+4. The flag file is always built from a stock copy made at flash time, with all 39 known keys (40 on `M366BXXU8CZJ5`) set to either the feature value or the stock value. Stock values match the detected firmware target.
 
 Nothing reboots by itself.
 
@@ -58,7 +60,7 @@ Commands: `a36ff files` lists what is missing, `a36ff import` adds what is in Do
 
 ## Apps in `/data`
 
-`photo_assist`, `offline_llm` and `dex` each have an app that lives in `/data`. `build.sh` writes the list to `features/apps.tsv` from `manifest.json`.
+`photo_assist`, `offline_llm`, `creative_studio`, `weather_wallpaper` and `dex` each have an app that lives in `/data`. `build.sh` writes the list to `features/apps.tsv` from `manifest.json`.
 
 - **Install:** `boot-completed.sh` installs the app after the soft reboot if the feature is on and the app is missing or older. The DeX button is our own app and always comes from the zip. Photo Editor comes from the zip, or from Download with a `--no-apks` zip such as the release. The language model is 3.13 GB, so the module looks for it in the phone's Download folder under any file name, and checks its size and SHA-256 before installing. After that the file in Download can be deleted.
 - **Buttons:** the module screen shows **Download** (opens an APKMirror search for the exact version) when the file is missing, and **Install now** when it is there. The command is `a36ff install offline_llm`.
