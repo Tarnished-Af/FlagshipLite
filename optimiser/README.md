@@ -33,17 +33,23 @@ Android compiles only code it has seen you use, so run it after a few days with 
 
 Measured on an `SM-A366E` (`A366EXXUCDZIF`) with FlagshipLite, three runs of eight openings each, after a soft reboot:
 
-| Quick panel | Stock | Module 1.1 | Module 1.2 |
-| --- | --- | --- | --- |
-| Slowest 1% of frames | 73 to 85 ms | 48 ms | 48 ms |
-| Late frames | 13.2% | 11.9% | 10.7% to 11.5% |
-| Main thread work per opening | 817 ms | 755 ms | 727 to 731 ms |
+| Quick panel | Stock | Module 1.1 | Module 1.2 | Module 1.3 |
+| --- | --- | --- | --- | --- |
+| Slowest 1% of frames | 73 to 85 ms | 48 ms | 48 ms | 42 to 46 ms |
+| Late frames | 13.2% | 11.9% | 10.7% to 11.5% | 9.6% to 10.7% |
+| Main thread work per opening | 817 ms | 755 ms | 727 to 731 ms | 656 to 668 ms |
 
-It changes five places in System UI's code and trims noisy quick-panel logs:
+It changes seven places in System UI's code, adds small helper overrides in `extra.dex` on `A366EXXUCDZIF`, trims noisy quick-panel logs, and resets Samsung's HyPer HAL on soft reboot:
 
 - **Tiles stay ready.** Stock drops the tile icons and marks the tiles inactive each time the panel closes, then loads and redraws them on the next swipe. (`QuickSettingSceneViewModel.isPresenting`)
 - **No call traces for debug notes.** Four methods worked out "who called this" only to write it into a log. (`QuickPanelLoggerHelper`, `QSAnimView`, `SecPanelSplitHelper`, `SecQSPanel`)
-- **Quieter quick-panel logs.** At rooted boot (`boot-completed.sh`), sets non-persistent per-tag `log.tag.<TAG> E` properties on 17 noisy UI/quick-panel tags (`QuickPanelLog`, `PanelSplitOpenAnimator`, etc.), leaving `zygote` and global logging untouched. Clears automatically on a cold reboot.
+- **Faster blur check.** Skips per-frame `ActivityManager.isHighEndGfx()` and `persist.sysui.disableBlur` lookups while keeping `CrossWindowBlurListeners.isCrossWindowBlurEnabled()` so Accessibility's "Reduce transparency and blur" still works. (`BlurUtils.supportsBlursOnWindows`)
+- **Compose quick-panel helpers (`A366EXXUCDZIF` `extra.dex`):**
+  - Deduplicates per-frame `Api35Impl.setRequestedFrameRate` calls so adaptive 60/120 Hz still switches without repeating Samsung's `Debug.getCallers()` stack walk every frame.
+  - Debounces position-only `SpannableGridState.boundsInWindow` shifts during panel swipes so `QuickSettingTilePanel` and `VolumeBar` do not recompose at 120 Hz while the panel translates.
+  - Throttles `VisibleRatioKt` `onGloballyPositioned` visibility calculations during active swipes and flushes once the panel settles.
+- **Quieter quick-panel logs.** At rooted boot (`boot-completed.sh`), sets non-persistent per-tag `log.tag.<TAG> E` properties on noisy UI/quick-panel tags (`QuickPanelLog`, `PanelSplitOpenAnimator`, etc.), leaving `zygote` and global logging untouched. Clears automatically on a cold reboot.
+- **Clean HyPer HAL state on soft reboot.** On a soft reboot (`post-fs-data.sh`), restarts `vendor.samsung.hardware.hyper-default` if it is running so stale CPU frequency locks from dead processes do not carry over across KernelSU soft reboots.
 
 ## Install
 
@@ -70,7 +76,9 @@ If the screen stays black, hold **Power + Volume Down** until the phone restarts
 
 The zip has no Samsung app in it. `patches/<FIRMWARE>.txt` lists the positions and bytes to change for each supported firmware, with the original bytes only as a check. While flashing, the module copies the phone's own `SystemUI.apk`, checks the SHA-256 of the code before and after the change, and compiles the copy with the phone's own `dex2oat64`. It installs only if Android confirms that it would use the compiled code.
 
-The copy no longer matches Samsung's signature. The tested firmware accepts that for an app on the system partition.
+The copy no longer matches Samsung's signature. On `A366B` and `M366B`, the in-place edits keep the exact stock file size so Android accepts the copy on `/system_ext`. On `A366EXXUCDZIF`, `extra.dex` changes the file size, so the module keeps the compiled copy in `late/SystemUI` while `PackageManager` scans stock `SystemUI.apk` at boot, then bind-mounts it in `boot-completed.sh` and restarts System UI once (automatically unmounting and restoring stock if System UI crashes within 60 seconds).
+
+Because the `A366EXXUCDZIF` bind-mount stays active until unmounted, do a normal cold reboot (rather than disabling the module and soft rebooting) if you want to turn it off cleanly.
 
 ## Build
 

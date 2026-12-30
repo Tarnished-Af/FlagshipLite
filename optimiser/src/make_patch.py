@@ -2,7 +2,7 @@
 """Writes a firmware patch file from the phone's own System UI. Only the maintainer needs it.
 
 Usage: python3 make_patch.py DIR OUT
-DIR holds classes2.dex and classes3.dex from SystemUI.apk of a supported firmware
+DIR holds classes.dex, classes2.dex and classes3.dex from SystemUI.apk of a supported firmware
 (e.g. A366EXXUCDZIF, A366BXXUCDZIF, A366BXXSDDZK4, M366BXXU8CZJ5).
 """
 import hashlib
@@ -93,8 +93,35 @@ def no_callers(get):
     return 0, s + units(0x0011) + units(*[0] * (0x15 - 3))
 
 
+def no_frame_rate(get):
+    """Skips Compose's per-frame View.setRequestedFrameRate (which runs Debug.getCallers)."""
+    i = get(0, 4)
+    assert i[0] == 0x6E and i[6:8] == units(0x000E)
+    return 0, units(0x000E, 0, 0, 0)
+
+
+def fast_blur_check(get):
+    """Skips per-frame ActivityManager.isHighEndGfx() and persist.sysui.disableBlur checks."""
+    i = get(0x05, 15)
+    assert (
+        get(0x00, 1)[0] == 0x63
+        and i[0] == 0x71
+        and i[6:8] == units(0x000A)
+        and i[8] == 0x38
+        and i[12] == 0x1B
+        and i[18] == 0x71
+        and i[24:26] == units(0x000A)
+        and i[26] == 0x39
+        and get(0x14, 1)[0] == 0x54
+    )
+    return 0x05, units(*[0] * 15)
+
+
 # class, method, register count, edit
 EDITS = {
+    "classes.dex": [
+        ("Landroidx/compose/ui/platform/Api35Impl;", "setRequestedFrameRate", 2, no_frame_rate),
+    ],
     "classes2.dex": [
         ("log/QuickPanelLoggerHelper$PanelStateLogger;", "log", 6, callers(0x23, 3, 0x21)),
     ],
@@ -103,6 +130,7 @@ EDITS = {
         ("qs/animator/QSAnimView;", "nowWithDebugCallers", 3, no_callers),
         ("shade/SecPanelSplitHelper;", "slide$1", 12, callers(8, 1, 6)),
         ("qs/SecQSPanel;", "setVisibility", 5, callers(0x1A, 1, 0x18)),
+        ("statusbar/BlurUtils;", "supportsBlursOnWindows", 3, fast_blur_check),
     ],
 }
 
@@ -112,7 +140,8 @@ for name, edits in EDITS.items():
     before = hashlib.sha256(dex.b).hexdigest()
     rows = []
     for cls, method, registers, edit in edits:
-        base = dex.code("Lcom/android/systemui/" + cls, method, registers)
+        full_cls = cls if cls.startswith("L") else "Lcom/android/systemui/" + cls
+        base = dex.code(full_cls, method, registers)
         at, new = edit(lambda a, n: bytes(dex.b[base + 2 * a:base + 2 * (a + n)]))
         o = base + 2 * at
         rows.append((o, bytes(dex.b[o:o + len(new)]), new))

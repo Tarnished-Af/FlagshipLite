@@ -1,8 +1,6 @@
 #!/system/bin/sh
 MODDIR=$MODPATH
 . "$MODPATH/common.sh"
-NEW=$MODPATH/$MOD_APP_DIR
-OAT=$NEW/oat/arm64
 
 FW=$(getprop ro.build.version.incremental)
 if [ ! -f "$MODPATH/patches/$FW.txt" ]; then
@@ -10,6 +8,13 @@ if [ ! -f "$MODPATH/patches/$FW.txt" ]; then
   abort "! This module does not support firmware $FW yet (supported: ${supported% }). Nothing was changed."
 fi
 cp "$MODPATH/patches/$FW.txt" "$MODPATH/patch.txt"
+if grep -q '^inject ' "$MODPATH/patch.txt"; then
+  NEW_REL=$LATE_APP_DIR
+else
+  NEW_REL=$MOD_APP_DIR
+fi
+NEW=$MODPATH/$NEW_REL
+OAT=$NEW/oat/arm64
 [ "$KSU_METAMODULE" = hybrid_mount ] || abort "! Hybrid Mount must be on. Nothing was changed."
 REAL_APK=$(pm path com.android.systemui | tr -d '\r' | sed 's/^package://')
 case "$REAL_APK" in
@@ -27,6 +32,7 @@ done
 free=$(df -k /data | tail -n 1 | awk '{print $4}')
 [ "$free" -gt 2000000 ] || abort "! This needs 2 GB of free space. Nothing was changed."
 chmod 0444 "$MODPATH/tool.dex"
+[ ! -f "$MODPATH/extra.dex" ] || chmod 0444 "$MODPATH/extra.dex"
 
 label=$(/system/bin/ls -Z "$APK" | awk '{print $1}')
 box=/data/adb/ksu/bin/busybox
@@ -34,8 +40,9 @@ box=/data/adb/ksu/bin/busybox
 
 cat > "$MODPATH/check.sh" <<'CHECK'
 MODDIR=$1
+NEW_REL=$2
 . "$MODDIR/common.sh"
-mount -o bind "$MODDIR/$MOD_APP_DIR" "$APP_DIR" || exit 1
+mount -o bind "$MODDIR/$NEW_REL" "$APP_DIR" || exit 1
 tool which "$APK" "$MODDIR/patch.txt"
 tool status "$APK"
 umount "$APP_DIR"
@@ -48,7 +55,7 @@ verify_compiled() {
     abort "! Could not keep the file date. Nothing was changed."
   set_perm_recursive "$MODPATH" 0 0 0755 0644
   set_perm_recursive "$NEW" 0 0 0755 0644 "$label"
-  check=$("$box" unshare -m /system/bin/sh "$MODPATH/check.sh" "$MODPATH" 2>&1)
+  check=$("$box" unshare -m /system/bin/sh "$MODPATH/check.sh" "$MODPATH" "$NEW_REL" 2>&1)
   echo "$check" > "$MODPATH/check.txt"
   ui_print "  $(echo "$check" | tr '\n' ' ')"
   case "$check" in
@@ -61,12 +68,15 @@ verify_compiled() {
 mkdir -p "$OAT"
 reused=
 for old in /data/adb/modules/a36_quick_panel /data/adb/modules/a36_sysui_test; do
-  [ -f "$old/$MOD_APP_DIR/oat/arm64/SystemUI.odex" ] || continue
+  [ -f "$old/$NEW_REL/oat/arm64/SystemUI.odex" ] || continue
   cmp -s "$old/patch.txt" "$MODPATH/patch.txt" || continue
+  if [ -f "$MODPATH/extra.dex" ] || [ -f "$old/extra.dex" ]; then
+    cmp -s "$old/extra.dex" "$MODPATH/extra.dex" || continue
+  fi
   [ "$(cat "$old/system_id" 2>/dev/null)" = "$(system_id)" ] || continue
   ui_print "- Taking over the compiled System UI of the installed version"
-  cp -p "$old/$MOD_APP_DIR/SystemUI.apk" "$NEW/SystemUI.apk" &&
-    cp -p "$old/$MOD_APP_DIR/oat/arm64/"* "$OAT/" || abort "! Copying failed. Nothing was changed."
+  cp -p "$old/$NEW_REL/SystemUI.apk" "$NEW/SystemUI.apk" &&
+    cp -p "$old/$NEW_REL/oat/arm64/"* "$OAT/" || abort "! Copying failed. Nothing was changed."
   ui_print "- Checking that Android accepts the compiled code"
   if verify_compiled; then
     reused=1
@@ -82,7 +92,7 @@ for old in /data/adb/modules/a36_quick_panel /data/adb/modules/a36_sysui_test; d
 done
 
 if [ -z "$reused" ]; then
-  ui_print "- Changing 5 small places in a copy of System UI"
+  ui_print "- Changing a few small places in a copy of System UI"
   result=$(tool patch "$APK" "$NEW/SystemUI.apk" "$MODPATH/patch.txt")
   case "$result" in
     patched) ;;
@@ -94,7 +104,14 @@ if [ -z "$reused" ]; then
   # compiled here. Otherwise System UI would start slowly.
   ui_print "- Compiling it. This can take a few minutes; keep the screen on"
   for key in BOOTCLASSPATH DEX2OATBOOTCLASSPATH; do
-    value=$(tr '\0' '\n' < "/proc/$(pidof zygote64)/environ" | sed -n "s/^$key=//p")
+    eval "value=\${$key:-}"
+    if [ -z "$value" ]; then
+      for p in $(pidof zygote64 2>/dev/null) $(pidof system_server 2>/dev/null) 1; do
+        [ -r "/proc/$p/environ" ] || continue
+        value=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n "s/^$key=//p")
+        [ -n "$value" ] && break
+      done
+    fi
     [ -n "$value" ] || abort "! Could not read $key. Nothing was changed."
     export "$key=$value"
   done

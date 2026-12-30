@@ -1,6 +1,6 @@
 id=a36_quick_panel
 name=FlagshipLite Optimiser
-version=1.2
-versionCode=12
+version=1.3
+versionCode=20
 author=Tarnished-Af
 description=Less stutter when the quick panel opens, and a screen to optimise your apps with one tap. After DFRoot, soft reboot once. Switches itself off if a start fails or Android is updated.

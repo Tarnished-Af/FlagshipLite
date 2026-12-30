@@ -14,12 +14,16 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/zip"
 cp -R "$HERE"/module/. "$WORK/zip/"
 if [ -n "${R8_JAR:-}" ]; then
-  mkdir "$WORK/classes" "$WORK/dex"
+  mkdir "$WORK/classes" "$WORK/dex" "$WORK/stubs" "$WORK/extra_classes" "$WORK/extra_dex"
   javac --release 11 -d "$WORK/classes" "$HERE/src/Tool.java"
   java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 34 --output "$WORK/dex" "$WORK/classes"/*.class
   cp "$WORK/dex/classes.dex" "$HERE/prebuilt/tool.dex"
+  javac --release 11 -d "$WORK/stubs" $(find "$HERE/src/stubs" -name '*.java' | sort)
+  javac --release 11 -cp "$WORK/stubs" -d "$WORK/extra_classes" $(find "$HERE/src/extra" -name '*.java' | sort)
+  java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 34 --output "$WORK/extra_dex" $(find "$WORK/extra_classes" -name '*.class' | sort)
+  cp "$WORK/extra_dex/classes.dex" "$HERE/prebuilt/extra.dex"
 fi
-cp "$HERE/prebuilt/tool.dex" "$WORK/zip/"
+cp "$HERE/prebuilt/tool.dex" "$HERE/prebuilt/extra.dex" "$WORK/zip/"
 
 ZIP=FlagshipLite-Optimiser-$(sed -n 's/^version=//p' "$HERE/module/module.prop").zip
 # Fixed dates and order, so the same sources give the same zip.
